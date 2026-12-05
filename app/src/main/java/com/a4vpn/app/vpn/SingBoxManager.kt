@@ -2,12 +2,14 @@ package com.a4vpn.app.vpn
 import android.content.Context
 import android.net.VpnService
 import android.os.ParcelFileDescriptor
+import com.a4vpn.app.A4Application
 import com.a4vpn.app.Constants
 import io.nekohasekai.libbox.*
 import org.json.JSONObject
 class SingBoxManager(private val context:Context, private val vpn:VpnService) : CommandServerHandler {
     private var pfd:ParcelFileDescriptor?=null; private var server:CommandServer?=null
     fun start(outbound:JSONObject){
+        (context.applicationContext as A4Application).setupLibbox()
         val platform=PlatformBridge(vpn){fd->pfd=fd}
         server=CommandServer(this,platform).also{it.start(); it.startOrReloadService(buildConfig(outbound),OverrideOptions())}
         LogStore.add("sing-box အင်ဂျင် စတင်ပါပြီ")
