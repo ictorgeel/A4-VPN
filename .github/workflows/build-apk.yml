@@ -7,8 +7,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
-      # Place the official sing-box libbox.aar in app/libs/ before building.
-      - uses: android-actions/setup-android@v3
+      # GitHub-hosted Ubuntu runners include the Android command-line tools.
       - name: Install Android SDK 35
         run: |
           yes | sdkmanager --licenses >/dev/null || true
