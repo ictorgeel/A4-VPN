@@ -1,0 +1,22 @@
+name: Build A4 APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      # Place the official sing-box libbox.aar in app/libs/ before building.
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK 35
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Download official sing-box libbox AAR
+        run: |
+          mkdir -p app/libs
+          curl -fL https://github.com/singbox-android/libbox/releases/download/1.14.7/libbox.aar -o app/libs/libbox.aar
+      - run: chmod +x gradlew && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: { name: a4-debug-apk, path: app/build/outputs/apk/debug/app-debug.apk }
