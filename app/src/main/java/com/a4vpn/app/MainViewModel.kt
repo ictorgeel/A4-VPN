@@ -1,3 +1,102 @@
 package com.a4vpn.app
-import android.app.Application; import android.content.Intent; import android.net.VpnService; import android.net.TrafficStats; import androidx.lifecycle.AndroidViewModel; import androidx.lifecycle.viewModelScope; import com.a4vpn.app.data.ServerRepository; import com.a4vpn.app.model.Server; import com.a4vpn.app.vpn.A4VpnService; import com.a4vpn.app.vpn.LogStore; import kotlinx.coroutines.flow.*; import kotlinx.coroutines.launch
-class MainViewModel(app:Application):AndroidViewModel(app){ private val repo=ServerRepository(app); val servers=MutableStateFlow<List<Server>>(emptyList()); val selected=MutableStateFlow<Server?>(null); val connected=MutableStateFlow(false); val showServers=MutableStateFlow(false); val logs=LogStore.lines; val duration=MutableStateFlow("00:00:00"); val speed=MutableStateFlow("ဒေါင်းလုပ် —    အပ်လုဒ် —"); private var startedAt=0L; init{refresh(false); viewModelScope.launch{var lastRx=0L;var lastTx=0L;while(true){if(connected.value){val now=System.currentTimeMillis();val sec=(now-startedAt)/1000;duration.value=String.format("%02d:%02d:%02d",sec/3600,(sec%3600)/60,sec%60);val rx=TrafficStats.getTotalRxBytes();val tx=TrafficStats.getTotalTxBytes();if(lastRx>0) speed.value="ဒေါင်းလုပ် ${((rx-lastRx)/1024).coerceAtLeast(0)} KB/s    အပ်လုဒ် ${((tx-lastTx)/1024).coerceAtLeast(0)} KB/s";lastRx=rx;lastTx=tx}else{duration.value="00:00:00";speed.value="ဒေါင်းလုပ် —    အပ်လုဒ် —"};kotlinx.coroutines.delay(1000)}}}; fun refresh(force:Boolean=true){viewModelScope.launch{servers.value=repo.load(force);if(selected.value==null)selected.value=servers.value.firstOrNull()}}; fun toggle(){ val s=selected.value?:return; if(connected.value){getApplication<Application>().stopService(Intent(getApplication(),A4VpnService::class.java));connected.value=false}else{A4VpnService.ServerJsonHolder.server=s;androidx.core.content.ContextCompat.startForegroundService(getApplication(),Intent(getApplication(),A4VpnService::class.java));startedAt=System.currentTimeMillis();connected.value=true} }; fun prepare():Intent?=VpnService.prepare(getApplication()) }
+
+import android.app.Application
+import android.content.Intent
+import android.net.TrafficStats
+import android.net.VpnService
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.a4vpn.app.data.ServerRepository
+import com.a4vpn.app.model.Server
+import com.a4vpn.app.vpn.A4VpnService
+import com.a4vpn.app.vpn.LogStore
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+
+class MainViewModel(app: Application) : AndroidViewModel(app) {
+    private val repository = ServerRepository(app)
+
+    val servers = MutableStateFlow<List<Server>>(emptyList())
+    val selected = MutableStateFlow<Server?>(null)
+    val connected = MutableStateFlow(false)
+    val showServers = MutableStateFlow(false)
+    val logs = LogStore.lines
+    val duration = MutableStateFlow("00:00:00")
+    val speed = MutableStateFlow("ဒေါင်းလုပ် —    အပ်လုဒ် —")
+    val refreshing = MutableStateFlow(false)
+    val catalogMessage = MutableStateFlow<String?>(null)
+    val catalogSource = MutableStateFlow(ServerRepository.Source.FALLBACK)
+    val catalogFetchedAt = MutableStateFlow(0L)
+
+    private var startedAt = 0L
+
+    init {
+        refresh(force = false)
+        viewModelScope.launch {
+            var lastRx = 0L
+            var lastTx = 0L
+            while (true) {
+                if (connected.value) {
+                    val now = System.currentTimeMillis()
+                    val seconds = (now - startedAt) / 1000
+                    duration.value = String.format("%02d:%02d:%02d", seconds / 3600, (seconds % 3600) / 60, seconds % 60)
+                    val rx = TrafficStats.getTotalRxBytes()
+                    val tx = TrafficStats.getTotalTxBytes()
+                    if (lastRx > 0) {
+                        speed.value = "ဒေါင်းလုပ် ${((rx - lastRx) / 1024).coerceAtLeast(0)} KB/s    အပ်လုဒ် ${((tx - lastTx) / 1024).coerceAtLeast(0)} KB/s"
+                    }
+                    lastRx = rx
+                    lastTx = tx
+                } else {
+                    duration.value = "00:00:00"
+                    speed.value = "ဒေါင်းလုပ် —    အပ်လုဒ် —"
+                }
+                delay(1000)
+            }
+        }
+    }
+
+    fun refresh(force: Boolean = true) {
+        if (refreshing.value) return
+        viewModelScope.launch {
+            refreshing.value = true
+            catalogMessage.value = null
+            runCatching { repository.load(force) }
+                .onSuccess { catalog ->
+                    servers.value = catalog.servers
+                    catalogSource.value = catalog.source
+                    catalogFetchedAt.value = catalog.fetchedAt
+                    catalogMessage.value = catalog.warning ?: when (catalog.source) {
+                        ServerRepository.Source.REMOTE -> "ဆာဗာစာရင်း အသစ်ရပါပြီ။"
+                        ServerRepository.Source.CACHE -> "သိမ်းထားသော ဆာဗာစာရင်းကို အသုံးပြုနေပါသည်။"
+                        ServerRepository.Source.FALLBACK -> "မူလ ဆာဗာစာရင်းကို အသုံးပြုနေပါသည်။"
+                    }
+                    if (selected.value == null || servers.value.none { it.id == selected.value?.id }) {
+                        selected.value = servers.value.firstOrNull()
+                    }
+                }
+                .onFailure { error ->
+                    catalogMessage.value = "ဆာဗာစာရင်း ဖတ်၍မရပါ။ ${error.message ?: "အမည်မသိအမှား"}"
+                }
+            refreshing.value = false
+        }
+    }
+
+    fun toggle() {
+        val server = selected.value ?: return
+        if (connected.value) {
+            getApplication<Application>().stopService(Intent(getApplication(), A4VpnService::class.java))
+            connected.value = false
+        } else {
+            A4VpnService.ServerJsonHolder.server = server
+            ContextCompat.startForegroundService(getApplication(), Intent(getApplication(), A4VpnService::class.java))
+            startedAt = System.currentTimeMillis()
+            connected.value = true
+        }
+    }
+
+    fun prepare(): Intent? = VpnService.prepare(getApplication())
+}

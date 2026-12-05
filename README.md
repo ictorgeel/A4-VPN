@@ -4,11 +4,13 @@ A native Kotlin + Jetpack Compose Android VPN client with Burmese UI. It targets
 
 ## libbox.aar
 
-The checked-in `app/libs/libbox.aar` is the official singbox-android/libbox 1.14.7 release artifact. If replacing it, keep the package/API compatible with the current `SingBoxManager.kt`. The upstream library is GPL-3.0; review licensing before distribution.
+CI downloads the official singbox-android/libbox 1.14.7 release artifact into `app/libs/libbox.aar` before building. If replacing it, keep the package/API compatible with the current `SingBoxManager.kt`. The upstream library is GPL-3.0; review licensing before distribution.
 
 ## Remote server JSON
 
-Set `Constants.SERVER_JSON_URL` to your GitHub raw JSON endpoint. Each item must contain `id`, `name`, `category`, `plan`, `protocol`, and a sing-box `outbound` object. The app caches the last successful response in SharedPreferences and has two fallback entries for first launch.
+Set `Constants.SERVER_JSON_URL` once to an HTTPS raw GitHub URL controlled by the app owner. After the APK is installed, update the JSON contents at that URL and tap `ဆာဗာစာရင်း အသစ်ယူရန်`; the app fetches the new list without an APK rebuild. The app validates the response, limits it to 1 MiB, caches the last successful response in SharedPreferences, and falls back to the cache or two built-in placeholders when offline.
+
+The endpoint may return either a JSON array or an object containing a `servers` array. Each item must contain `id`, `name`, `category`, `plan`, `protocol`, and a sing-box 1.14+ `outbound` object. The outbound object is passed through the native libbox 1.14.7 config validator before connection.
 
 ## Build
 
