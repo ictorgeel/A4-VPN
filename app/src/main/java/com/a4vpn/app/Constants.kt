@@ -2,7 +2,7 @@ package com.a4vpn.app
 
 object Constants {
     /** Only the app owner changes this endpoint. Server-list contents update without an APK rebuild. */
-    const val SERVER_JSON_URL = "https://raw.githubusercontent.com/ictorgeel/A4-VPN/main/kkvpn_config.json"
+    const val SERVER_JSON_URL = "https://raw.githubusercontent.com/ictorgeel/A4-VPN/main/a4_config.json"
     const val PREFS = "a4_preferences"
     const val SERVER_CACHE = "server_cache"
     const val SERVER_CACHE_FETCHED_AT = "server_cache_fetched_at"
