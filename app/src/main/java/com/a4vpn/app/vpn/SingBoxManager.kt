@@ -11,11 +11,22 @@ class SingBoxManager(private val context:Context, private val vpn:VpnService) : 
     fun start(outbound:JSONObject){
         (context.applicationContext as A4Application).setupLibbox()
         val platform=PlatformBridge(vpn){fd->pfd=fd}
-        server=CommandServer(this,platform).also{it.start(); it.startOrReloadService(buildConfig(outbound),OverrideOptions())}
+        val config = buildConfig(outbound)
+        Libbox.checkConfig(config)
+        LogStore.add("sing-box ဖွဲ့စည်းပုံ စစ်ဆေးပြီးပါပြီ")
+        server=CommandServer(this,platform).also{it.start(); it.startOrReloadService(config,OverrideOptions())}
         LogStore.add("sing-box အင်ဂျင် စတင်ပါပြီ")
     }
     private fun buildConfig(outbound:JSONObject)=JSONObject().apply{
-        if (!outbound.has("tag")) outbound.put("tag","proxy");put("log",JSONObject().put("level","info"));put("dns",JSONObject().put("servers",org.json.JSONArray().put(JSONObject().put("address","1.1.1.1")).put(JSONObject().put("address","8.8.8.8"))));put("inbounds",org.json.JSONArray().put(JSONObject().put("type","tun").put("interface_name","a4-tun").put("address",org.json.JSONArray().put("172.19.0.1/30")).put("mtu",Constants.DEFAULT_MTU).put("auto_route",true).put("strict_route",true)));put("outbounds",org.json.JSONArray().put(outbound).put(JSONObject().put("type","direct").put("tag","direct")));put("route",JSONObject().put("auto_detect_interface",true).put("final",outbound.optString("tag","proxy")))}.toString()
+        if (!outbound.has("tag")) outbound.put("tag","proxy")
+        put("log",JSONObject().put("level","info"))
+        put("dns",JSONObject().put("servers",org.json.JSONArray()
+            .put(JSONObject().put("type","udp").put("server","1.1.1.1"))
+            .put(JSONObject().put("type","udp").put("server","8.8.8.8"))))
+        put("inbounds",org.json.JSONArray().put(JSONObject().put("type","tun").put("interface_name","a4-tun").put("address",org.json.JSONArray().put("172.19.0.1/30")).put("mtu",Constants.DEFAULT_MTU).put("auto_route",true).put("strict_route",true)))
+        put("outbounds",org.json.JSONArray().put(outbound).put(JSONObject().put("type","direct").put("tag","direct")))
+        put("route",JSONObject().put("auto_detect_interface",true).put("final",outbound.optString("tag","proxy")))
+    }.toString()
     fun stop(){runCatching{server?.closeService();server?.close();pfd?.close()};server=null;pfd=null;LogStore.add("sing-box အင်ဂျင် ရပ်တန့်ပါပြီ")}
     override fun serviceStop(){stop()}; override fun serviceReload(){}; override fun setSystemProxyEnabled(isEnabled:Boolean){}; override fun triggerNativeCrash(){}; override fun writeDebugMessage(message:String){LogStore.add(message)}; override fun connectSSHAgent()=-1; override fun getSystemProxyStatus():SystemProxyStatus?=SystemProxyStatus()
 }
