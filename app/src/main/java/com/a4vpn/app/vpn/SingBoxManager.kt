@@ -21,12 +21,16 @@ import io.nekohasekai.libbox.StringIterator
 import io.nekohasekai.libbox.TunOptions
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.atomic.AtomicBoolean
 
 class SingBoxManager(private val context: Context, private val vpn: VpnService) : CommandServerHandler {
     private var pfd: ParcelFileDescriptor? = null
     private var commandServer: CommandServer? = null
+    private val stopped = AtomicBoolean(false)
 
     fun start(outbound: JSONObject) {
+        check(commandServer == null) { "sing-box manager is already started" }
+        stopped.set(false)
         (context.applicationContext as A4Application).setupLibbox()
         val platform = PlatformBridge(vpn) { fd -> pfd = fd }
         val sanitizedOutbound = JSONObject(outbound.toString()).apply { remove("enabled") }
@@ -39,6 +43,8 @@ class SingBoxManager(private val context: Context, private val vpn: VpnService) 
         }
         LogStore.add("sing-box အင်ဂျင် စတင်ပါပြီ")
     }
+
+    fun isRunning(): Boolean = commandServer != null && !stopped.get()
 
     private fun buildConfig(outbound: JSONObject): String {
         if (!outbound.has("tag")) outbound.put("tag", "proxy")
@@ -83,9 +89,12 @@ class SingBoxManager(private val context: Context, private val vpn: VpnService) 
     }
 
     fun stop() {
-        runCatching { commandServer?.closeService(); commandServer?.close(); pfd?.close() }
+        if (!stopped.compareAndSet(false, true)) return
+        val currentServer = commandServer
+        val currentPfd = pfd
         commandServer = null
         pfd = null
+        runCatching { currentServer?.closeService(); currentServer?.close(); currentPfd?.close() }
         LogStore.add("sing-box အင်ဂျင် ရပ်တန့်ပါပြီ")
     }
 
