@@ -42,23 +42,6 @@
           ]
         }
       }
-    },
-    {
-      "tag": "🇲🇲🇲🇲🇲🇲🇲🇲",
-      "server": "durov.sky-vault.top",
-      "server_port": 8443,
-      "uuid": "c53ea5e9-ed8b-4990-805d-7f1d6451426c",
-      "enabled": true,
-      "tls": {},
-      "transport": {
-        "type": "tcp",
-        "path": "\/",
-        "headers": {
-          "Host": [
-            "durov.sky-vault.top"
-          ]
-        }
-      }
     }
   ]
 }
