@@ -79,7 +79,7 @@ fun AdminApp(vm: AdminViewModel) {
                 if (tab == 0) SettingsScreen(vm, state.settings, state.token)
                 else ServersScreen(vm, state.servers, state.document != null)
             }
-        })
+        }
     } else {
         ServerEditor(initial = vm.draftForEditor(), onCancel = { vm.closeEditor(); showEditor = false }, onSave = { vm.saveDraft(it); showEditor = false })
     }
@@ -144,6 +144,7 @@ private fun ServersScreen(vm: AdminViewModel, servers: List<ServerDraft>, loaded
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ServerEditor(initial: ServerDraft, onCancel: () -> Unit, onSave: (ServerDraft) -> Unit) {
     var form by remember(initial) { mutableStateOf(initial) }
