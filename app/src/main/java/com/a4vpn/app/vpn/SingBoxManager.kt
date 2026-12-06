@@ -33,7 +33,15 @@ class SingBoxManager(private val context: Context, private val vpn: VpnService) 
         stopped.set(false)
         (context.applicationContext as A4Application).setupLibbox()
         val platform = PlatformBridge(vpn) { fd -> pfd = fd }
-        val sanitizedOutbound = JSONObject(outbound.toString()).apply { remove("enabled") }
+        val sanitizedOutbound = JSONObject(outbound.toString()).apply {
+            // Catalog metadata is not part of a sing-box outbound.
+            remove("enabled")
+            optJSONObject("tls")?.remove("fingerprint")
+            optJSONObject("transport")?.optJSONObject("headers")?.let { headers ->
+                val host = headers.opt("Host")
+                if (host is JSONArray) headers.put("Host", host.optString(0))
+            }
+        }
         val config = buildConfig(sanitizedOutbound)
         Libbox.checkConfig(config)
         LogStore.add("sing-box ဖွဲ့စည်းပုံ စစ်ဆေးပြီးပါပြီ")

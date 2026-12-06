@@ -39,10 +39,12 @@ data class Server(
 
         private fun normalizeOutbound(source: JSONObject): JSONObject {
             val wrapped = source.optJSONObject("outbound")
-            val outbound = if (wrapped != null) JSONObject(wrapped.toString()) else JSONObject(source.toString())
-            // enabled belongs to the catalog item, not to a sing-box outbound.
-            // TLS/UTLS nested enabled fields are valid and are intentionally retained.
-            outbound.remove("enabled")
+            val original = if (wrapped != null) wrapped else source
+            // Copy only outbound keys understood by sing-box. Catalog metadata such as
+            // enabled/name/category must never be serialized into outbounds[0].
+            val outbound = JSONObject()
+            listOf("type", "tag", "server", "server_port", "uuid", "flow", "packet_encoding", "tls", "transport", "multiplex")
+                .forEach { key -> if (original.has(key)) outbound.put(key, original.opt(key)) }
             if (!outbound.has("type")) {
                 val protocol = source.optString("protocol", "vless").lowercase()
                 outbound.put("type", if (protocol == "vless") "vless" else protocol)
@@ -59,13 +61,14 @@ data class Server(
             if (!outbound.has("flow") && source.has("flow")) outbound.put("flow", source.optString("flow"))
             normalizeTls(outbound, source)
             normalizeTransport(outbound, source)
+            outbound.remove("enabled")
             return outbound
         }
 
         private fun normalizeTls(outbound: JSONObject, source: JSONObject) {
             val value = outbound.opt("tls")
             val tls = when (value) {
-                is JSONObject -> value
+                is JSONObject -> JSONObject()
                 is Boolean -> if (value) JSONObject() else null
                 else -> if (source.has("server_name") || source.has("sni") || source.has("fingerprint")) JSONObject() else null
             }
@@ -73,11 +76,19 @@ data class Server(
                 if (value is Boolean && !value) outbound.put("tls", false)
                 return
             }
+            val originalTls = value as? JSONObject
+            // tls.fingerprint is not a sing-box 1.14.7 TLS field. The fingerprint
+            // belongs under tls.utls.fingerprint instead.
             tls.put("enabled", true)
-            val sni = tls.optString("server_name").ifBlank { source.optString("server_name") }.ifBlank { source.optString("sni") }
+            val sni = originalTls?.optString("server_name").orEmpty()
+                .ifBlank { source.optString("server_name") }
+                .ifBlank { source.optString("sni") }
             if (sni.isNotBlank()) tls.put("server_name", sni)
-            val fingerprint = source.optString("fingerprint")
-            if (fingerprint.isNotBlank() && !tls.has("fingerprint")) {
+            val originalUtls = originalTls?.optJSONObject("utls")
+            val fingerprint = originalUtls?.optString("fingerprint").orEmpty()
+                .ifBlank { originalTls?.optString("fingerprint").orEmpty() }
+                .ifBlank { source.optString("fingerprint") }
+            if (fingerprint.isNotBlank()) {
                 tls.put("utls", JSONObject().put("enabled", true).put("fingerprint", fingerprint))
             }
             outbound.put("tls", tls)
@@ -88,12 +99,19 @@ data class Server(
             val network = source.optString("network").ifBlank { source.optString("network_type") }
             val transport = existing ?: if (network.isNotBlank() || source.has("path") || source.has("headers")) JSONObject() else null
             if (transport == null) return
-            if (!transport.has("type")) transport.put("type", network.ifBlank { "ws" })
-            if (!transport.has("path") && source.has("path")) transport.put("path", source.optString("path"))
-            if (!transport.has("headers") && source.has("headers")) transport.put("headers", source.opt("headers"))
-            val host = source.optString("host").ifBlank { source.optString("server_name") }
-            if (host.isNotBlank() && !transport.has("headers")) transport.put("headers", JSONObject().put("Host", JSONArray().put(host)))
-            outbound.put("transport", transport)
+            val cleanTransport = JSONObject()
+            cleanTransport.put("type", transport.optString("type").ifBlank { network.ifBlank { "ws" } })
+            val path = transport.optString("path").ifBlank { source.optString("path") }
+            if (path.isNotBlank()) cleanTransport.put("path", path)
+            val rawHeaders = transport.optJSONObject("headers") ?: source.optJSONObject("headers")
+            val host = rawHeaders?.opt("Host")?.let { value ->
+                when (value) {
+                    is JSONArray -> value.optString(0)
+                    else -> value.toString()
+                }
+            }.orEmpty().ifBlank { source.optString("host") }.ifBlank { source.optString("server_name") }
+            if (host.isNotBlank()) cleanTransport.put("headers", JSONObject().put("Host", host))
+            outbound.put("transport", cleanTransport)
         }
 
         /** Converts a legacy vless:// entry when the catalog contains one. */
