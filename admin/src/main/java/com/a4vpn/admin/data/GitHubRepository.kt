@@ -34,6 +34,16 @@ class CredentialStore(context: Context) {
 }
 
 class GitHubRepository {
+    suspend fun testConnection(settings: RepoSettings, token: String): RemoteConfig = withContext(Dispatchers.IO) {
+        val remote = fetch(settings, token)
+        val repo = request("GET", "https://api.github.com/repos/${settings.owner.trim()}/${settings.repo.trim()}", token, null).body
+        val permissions = repo.optJSONObject("permissions")
+        if (permissions != null && !permissions.optBoolean("push", false)) {
+            throw IOException("Token can read this repository but does not have push/write permission")
+        }
+        remote
+    }
+
     suspend fun fetch(settings: RepoSettings, token: String): RemoteConfig = withContext(Dispatchers.IO) {
         val url = contentsUrl(settings)
         val response = request("GET", url, token, null)

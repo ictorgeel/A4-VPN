@@ -34,7 +34,17 @@ class AdminViewModel(app: Application) : AndroidViewModel(app) {
 
     fun updateSettings(settings: RepoSettings, token: String) { _state.value = _state.value.copy(settings = settings, token = token, error = null, message = null) }
     fun saveCredentials() { store.save(_state.value.settings, _state.value.token); _state.value = _state.value.copy(message = "Settings saved securely") }
-    fun testConnection() = loadConfig("Connection successful")
+    fun testConnection() {
+        val s = _state.value
+        if (s.settings.owner.isBlank() || s.settings.repo.isBlank() || s.settings.path.isBlank() || s.token.isBlank()) { _state.value = s.copy(error = "Owner, repository, path, and token are required"); return }
+        viewModelScope.launch {
+            _state.value = s.copy(busy = true, error = null, message = null)
+            runCatching { api.testConnection(s.settings, s.token) }.onSuccess { remote ->
+                applyRemote(remote, "Connection successful: read/write access confirmed")
+                store.save(_state.value.settings, _state.value.token)
+            }.onFailure { e -> _state.value = _state.value.copy(busy = false, error = e.message ?: "Connection test failed") }
+        }
+    }
     fun refresh() = loadConfig("Config refreshed")
 
     private fun loadConfig(success: String) {
