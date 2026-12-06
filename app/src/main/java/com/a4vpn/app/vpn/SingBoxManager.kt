@@ -29,7 +29,8 @@ class SingBoxManager(private val context: Context, private val vpn: VpnService) 
     fun start(outbound: JSONObject) {
         (context.applicationContext as A4Application).setupLibbox()
         val platform = PlatformBridge(vpn) { fd -> pfd = fd }
-        val config = buildConfig(JSONObject(outbound.toString()))
+        val sanitizedOutbound = JSONObject(outbound.toString()).apply { remove("enabled") }
+        val config = buildConfig(sanitizedOutbound)
         Libbox.checkConfig(config)
         LogStore.add("sing-box ဖွဲ့စည်းပုံ စစ်ဆေးပြီးပါပြီ")
         commandServer = CommandServer(this, platform).also {

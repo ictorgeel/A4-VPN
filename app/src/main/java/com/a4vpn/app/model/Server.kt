@@ -40,6 +40,9 @@ data class Server(
         private fun normalizeOutbound(source: JSONObject): JSONObject {
             val wrapped = source.optJSONObject("outbound")
             val outbound = if (wrapped != null) JSONObject(wrapped.toString()) else JSONObject(source.toString())
+            // enabled belongs to the catalog item, not to a sing-box outbound.
+            // TLS/UTLS nested enabled fields are valid and are intentionally retained.
+            outbound.remove("enabled")
             if (!outbound.has("type")) {
                 val protocol = source.optString("protocol", "vless").lowercase()
                 outbound.put("type", if (protocol == "vless") "vless" else protocol)
