@@ -1,25 +1,6 @@
 {
   "servers": [
     {
-      "id": "vless-1",
-      "name": "Server 1",
-      "category": "Free",
-      "plan": "Free",
-      "protocol": "vless",
-      "outbound": {
-        "type": "vless",
-        "tag": "proxy",
-        "server": "YOUR_SERVER_DOMAIN_OR_IP",
-        "server_port": 443,
-        "uuid": "YOUR-UUID-HERE",
-        "flow": "xtls-rprx-vision",
-        "tls": {
-          "enabled": true,
-          "server_name": "YOUR_SNI_DOMAIN"
-        }
-      }
-    },
-    {
       "tag": "သန့်ဇင်",
       "server": "170.114.45.229",
       "server_port": 443,
