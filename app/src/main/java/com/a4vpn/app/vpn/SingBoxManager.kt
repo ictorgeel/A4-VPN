@@ -1,36 +1,142 @@
 package com.a4vpn.app.vpn
+
 import android.content.Context
 import android.net.VpnService
 import android.os.ParcelFileDescriptor
 import com.a4vpn.app.A4Application
 import com.a4vpn.app.Constants
-import io.nekohasekai.libbox.*
+import io.nekohasekai.libbox.BridgeOptions
+import io.nekohasekai.libbox.CommandServer
+import io.nekohasekai.libbox.CommandServerHandler
+import io.nekohasekai.libbox.ConnectionOwner
+import io.nekohasekai.libbox.InterfaceUpdateListener
+import io.nekohasekai.libbox.Libbox
+import io.nekohasekai.libbox.NeighborUpdateListener
+import io.nekohasekai.libbox.Notification
+import io.nekohasekai.libbox.OverrideOptions
+import io.nekohasekai.libbox.PlatformInterface
+import io.nekohasekai.libbox.PlatformUser
+import io.nekohasekai.libbox.SystemProxyStatus
+import io.nekohasekai.libbox.TunOptions
+import org.json.JSONArray
 import org.json.JSONObject
-class SingBoxManager(private val context:Context, private val vpn:VpnService) : CommandServerHandler {
-    private var pfd:ParcelFileDescriptor?=null; private var server:CommandServer?=null
-    fun start(outbound:JSONObject){
+
+class SingBoxManager(private val context: Context, private val vpn: VpnService) : CommandServerHandler {
+    private var pfd: ParcelFileDescriptor? = null
+    private var commandServer: CommandServer? = null
+
+    fun start(outbound: JSONObject) {
         (context.applicationContext as A4Application).setupLibbox()
-        val platform=PlatformBridge(vpn){fd->pfd=fd}
-        val config = buildConfig(outbound)
+        val platform = PlatformBridge(vpn) { fd -> pfd = fd }
+        val config = buildConfig(JSONObject(outbound.toString()))
         Libbox.checkConfig(config)
         LogStore.add("sing-box ဖွဲ့စည်းပုံ စစ်ဆေးပြီးပါပြီ")
-        server=CommandServer(this,platform).also{it.start(); it.startOrReloadService(config,OverrideOptions())}
+        commandServer = CommandServer(this, platform).also {
+            it.start()
+            it.startOrReloadService(config, OverrideOptions())
+        }
         LogStore.add("sing-box အင်ဂျင် စတင်ပါပြီ")
     }
-    private fun buildConfig(outbound:JSONObject)=JSONObject().apply{
-        if (!outbound.has("tag")) outbound.put("tag","proxy")
-        put("log",JSONObject().put("level","info"))
-        put("dns",JSONObject().put("servers",org.json.JSONArray()
-            .put(JSONObject().put("type","udp").put("server","1.1.1.1"))
-            .put(JSONObject().put("type","udp").put("server","8.8.8.8"))))
-        put("inbounds",org.json.JSONArray().put(JSONObject().put("type","tun").put("interface_name","a4-tun").put("address",org.json.JSONArray().put("172.19.0.1/30")).put("mtu",Constants.DEFAULT_MTU).put("auto_route",true).put("strict_route",true)))
-        put("outbounds",org.json.JSONArray().put(outbound).put(JSONObject().put("type","direct").put("tag","direct")))
-        put("route",JSONObject().put("auto_detect_interface",true).put("final",outbound.optString("tag","proxy")))
-    }.toString()
-    fun stop(){runCatching{server?.closeService();server?.close();pfd?.close()};server=null;pfd=null;LogStore.add("sing-box အင်ဂျင် ရပ်တန့်ပါပြီ")}
-    override fun serviceStop(){stop()}; override fun serviceReload(){}; override fun setSystemProxyEnabled(isEnabled:Boolean){}; override fun triggerNativeCrash(){}; override fun writeDebugMessage(message:String){LogStore.add(message)}; override fun connectSSHAgent()=-1; override fun getSystemProxyStatus():SystemProxyStatus?=SystemProxyStatus()
+
+    private fun buildConfig(outbound: JSONObject): String {
+        if (!outbound.has("tag")) outbound.put("tag", "proxy")
+        val proxyTag = outbound.optString("tag", "proxy")
+        val dnsServers = JSONArray()
+            .put(JSONObject().put("type", "udp").put("tag", "cloudflare").put("server", "1.1.1.1"))
+            .put(JSONObject().put("type", "udp").put("tag", "google").put("server", "8.8.8.8"))
+        return JSONObject()
+            .put("log", JSONObject().put("level", "info"))
+            // sing-box 1.14+ DNS server objects; no legacy string server entries.
+            .put("dns", JSONObject().put("servers", dnsServers).put("final", "cloudflare"))
+            // Do not ask libbox to initialize its persistent cache file on Android startup.
+            .put("experimental", JSONObject().put("cache_file", JSONObject().put("enabled", false)))
+            .put(
+                "inbounds",
+                JSONArray().put(
+                    JSONObject()
+                        .put("type", "tun")
+                        .put("interface_name", "a4-tun")
+                        .put("address", JSONArray().put("172.19.0.1/30"))
+                        .put("mtu", Constants.DEFAULT_MTU)
+                        .put("auto_route", true)
+                        .put("strict_route", false)
+                )
+            )
+            .put(
+                "outbounds",
+                JSONArray()
+                    .put(outbound)
+                    .put(JSONObject().put("type", "direct").put("tag", "direct"))
+                    .put(JSONObject().put("type", "block").put("tag", "block"))
+            )
+            .put(
+                "route",
+                JSONObject()
+                    // Android's protected TUN path is the source of truth; avoid a missing
+                    // interface-monitor race that produces "no available network interface".
+                    .put("auto_detect_interface", false)
+                    .put("final", proxyTag)
+            )
+            .toString()
+    }
+
+    fun stop() {
+        runCatching { commandServer?.closeService(); commandServer?.close(); pfd?.close() }
+        commandServer = null
+        pfd = null
+        LogStore.add("sing-box အင်ဂျင် ရပ်တန့်ပါပြီ")
+    }
+
+    override fun serviceStop() = stop()
+    override fun serviceReload() {}
+    override fun setSystemProxyEnabled(isEnabled: Boolean) {}
+    override fun triggerNativeCrash() {}
+    override fun writeDebugMessage(message: String) { LogStore.add(message) }
+    override fun connectSSHAgent() = -1
+    override fun getSystemProxyStatus(): SystemProxyStatus? = SystemProxyStatus()
 }
-private class PlatformBridge(private val vpn:VpnService,private val saved:(ParcelFileDescriptor)->Unit):PlatformInterface {
-    override fun openTun(o:TunOptions):Int { val b=vpn.Builder().setSession("A4").setMtu(Constants.DEFAULT_MTU).addAddress("172.19.0.1",30).addRoute("0.0.0.0",0).addDnsServer("1.1.1.1").addDnsServer("8.8.8.8"); runCatching{b.addDisallowedApplication(vpn.packageName)}; val p=b.establish()?:error("TUN ဖန်တီး၍ မရပါ");saved(p);return p.fd }
-    override fun autoDetectInterfaceControl(fd:Int){vpn.protect(fd)}; override fun usePlatformAutoDetectInterfaceControl()=true; override fun includeAllNetworks()=false; override fun underNetworkExtension()=false; override fun usePlatformBridge()=false; override fun usePlatformShell()=false; override fun registerMyInterface(name:String){}; override fun clearDNSCache(){}; override fun tailscaleHostname()="A4"; override fun readWIFIState()=null; override fun lookupSFTPServer()=""; override fun readSystemSSHHostKey()=""; override fun checkPlatformShell()=error("မပံ့ပိုးပါ"); override fun localDNSTransport()=null; override fun startDefaultInterfaceMonitor(l:InterfaceUpdateListener){}; override fun closeDefaultInterfaceMonitor(l:InterfaceUpdateListener){}; override fun startNeighborMonitor(l:NeighborUpdateListener?){}; override fun closeNeighborMonitor(l:NeighborUpdateListener?){}; override fun getInterfaces():NetworkInterfaceIterator=error("မပံ့ပိုးပါ"); override fun findConnectionOwner(a:Int,b:String,c:Int,d:String,e:Int)=ConnectionOwner(); override fun createBridge(o:BridgeOptions?)=error("မပံ့ပိုးပါ"); override fun lookupUser(u:String?)=PlatformUser(); override fun openShellSession(u:PlatformUser?,c:String?,e:StringIterator?,t:String?,r:Int,col:Int)=error("မပံ့ပိုးပါ"); override fun sendNotification(n:Notification){}; override fun cancelNotification(i:String,t:Int){}
+
+private class PlatformBridge(
+    private val vpn: VpnService,
+    private val saved: (ParcelFileDescriptor) -> Unit,
+) : PlatformInterface {
+    override fun openTun(options: TunOptions): Int {
+        val builder = vpn.Builder()
+            .setSession("A4")
+            .setMtu(Constants.DEFAULT_MTU)
+            .addAddress("172.19.0.1", 30)
+            .addRoute("0.0.0.0", 0)
+            .addDnsServer("1.1.1.1")
+            .addDnsServer("8.8.8.8")
+        runCatching { builder.addDisallowedApplication(vpn.packageName) }
+        val descriptor = builder.establish() ?: error("TUN ဖန်တီး၍ မရပါ")
+        saved(descriptor)
+        return descriptor.fd
+    }
+
+    override fun autoDetectInterfaceControl(fd: Int) { vpn.protect(fd) }
+    override fun usePlatformAutoDetectInterfaceControl() = true
+    override fun includeAllNetworks() = false
+    override fun underNetworkExtension() = false
+    override fun usePlatformBridge() = false
+    override fun usePlatformShell() = false
+    override fun registerMyInterface(name: String) {}
+    override fun clearDNSCache() {}
+    override fun tailscaleHostname() = "A4"
+    override fun readWIFIState() = null
+    override fun lookupSFTPServer() = ""
+    override fun readSystemSSHHostKey() = ""
+    override fun checkPlatformShell() = error("မပံ့ပိုးပါ")
+    override fun localDNSTransport() = null
+    override fun startDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {}
+    override fun closeDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {}
+    override fun startNeighborMonitor(listener: NeighborUpdateListener?) {}
+    override fun closeNeighborMonitor(listener: NeighborUpdateListener?) {}
+    override fun getInterfaces() = error("မပံ့ပိုးပါ")
+    override fun findConnectionOwner(a: Int, b: String, c: Int, d: String, e: Int) = ConnectionOwner()
+    override fun createBridge(options: BridgeOptions?) = error("မပံ့ပိုးပါ")
+    override fun lookupUser(user: String?) = PlatformUser()
+    override fun openShellSession(user: PlatformUser?, command: String?, environment: StringIterator?, workingDirectory: String?, uid: Int, columns: Int) = error("မပံ့ပိုးပါ")
+    override fun sendNotification(notification: Notification) {}
+    override fun cancelNotification(id: String, notificationType: Int) {}
 }
