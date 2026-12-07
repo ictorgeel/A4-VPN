@@ -20,10 +20,12 @@ import kotlinx.coroutines.launch
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val repository = ServerRepository(app)
+    private val preferences = app.getSharedPreferences(Constants.PREFS, Context.MODE_PRIVATE)
 
     val servers = MutableStateFlow<List<Server>>(emptyList())
     val selected = MutableStateFlow<Server?>(null)
     val connected = MutableStateFlow(false)
+    val darkTheme = MutableStateFlow(preferences.getBoolean(Constants.DARK_THEME, false))
     val showServers = MutableStateFlow(false)
     val logs = LogStore.lines
     val duration = MutableStateFlow("00:00:00")
@@ -113,6 +115,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun prepare(): Intent? = VpnService.prepare(getApplication())
+
+    fun setDarkTheme(enabled: Boolean) {
+        darkTheme.value = enabled
+        preferences.edit().putBoolean(Constants.DARK_THEME, enabled).apply()
+    }
 
     override fun onCleared() {
         getApplication<Application>().unregisterReceiver(vpnStateReceiver)

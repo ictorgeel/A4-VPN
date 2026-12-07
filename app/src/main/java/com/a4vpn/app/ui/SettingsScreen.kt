@@ -23,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -34,7 +35,11 @@ import androidx.compose.ui.unit.dp
 private const val TELEGRAM_USERNAME = "thantzin2002A"
 
 @Composable
-fun SettingsScreen(modifier: Modifier = Modifier) {
+fun SettingsScreen(
+    darkTheme: Boolean,
+    onThemeChanged: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val deviceId = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
         ?.takeIf { it.isNotBlank() } ?: "မရရှိနိုင်ပါ"
@@ -64,6 +69,19 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                     Spacer(Modifier.size(8.dp))
                     Text("Device ID ကူးယူရန်")
                 }
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("နေ့ / ည အပြင်အဆင်", style = MaterialTheme.typography.titleMedium)
+                    Text(if (darkTheme) "Dark mode" else "Light mode", style = MaterialTheme.typography.bodyMedium)
+                }
+                Switch(checked = darkTheme, onCheckedChange = onThemeChanged)
             }
         }
 

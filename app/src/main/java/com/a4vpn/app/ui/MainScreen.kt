@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -47,15 +48,16 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
     val catalogMessage by vm.catalogMessage.collectAsState()
     val catalogSource by vm.catalogSource.collectAsState()
     val catalogFetchedAt by vm.catalogFetchedAt.collectAsState()
-    var showConnectedBadge by remember { mutableStateOf(false) }
+    var badgeText by remember { mutableStateOf<String?>(null) }
+    var previousConnectionState by remember { mutableStateOf<Boolean?>(null) }
 
     LaunchedEffect(connected) {
-        if (connected) {
-            showConnectedBadge = true
+        val previous = previousConnectionState
+        previousConnectionState = connected
+        if (previous != null) {
+            badgeText = if (connected) "✓ ချိတ်ဆက်ပြီးပါပြီ" else "✓ ဖြုတ်ပြီးပါပြီ"
             delay(2_500)
-            showConnectedBadge = false
-        } else {
-            showConnectedBadge = false
+            badgeText = null
         }
     }
 
@@ -80,7 +82,12 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
             Text(speed)
             Text("ကြာချိန် $duration")
             Spacer(Modifier.weight(1f))
-            Card(onClick = { vm.showServers.value = true }, modifier = Modifier.fillMaxWidth()) {
+            Card(
+                onClick = { vm.showServers.value = true },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+            ) {
                 Column(Modifier.padding(18.dp)) {
                     Text(selected?.name ?: "ဆာဗာ ရွေးချယ်ရန်", style = MaterialTheme.typography.titleMedium)
                     Text(selected?.protocol ?: "", color = MaterialTheme.colorScheme.primary)
@@ -89,14 +96,17 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
             }
         }
 
-        if (showConnectedBadge) {
+        if (badgeText != null) {
             Surface(
                 modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 20.dp),
                 shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.primaryContainer,
+                color = if (connected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
                 tonalElevation = 6.dp,
             ) {
-                RowWithConnectedLabel()
+                RowWithConnectionLabel(
+                    text = badgeText!!,
+                    contentColor = if (connected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer,
+                )
             }
         }
     }
@@ -116,13 +126,13 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
 }
 
 @Composable
-private fun RowWithConnectedLabel() {
+private fun RowWithConnectionLabel(text: String, contentColor: androidx.compose.ui.graphics.Color) {
     androidx.compose.foundation.layout.Row(
         modifier = Modifier.padding(horizontal = 18.dp, vertical = 11.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
-        Text("ချိတ်ဆက်ပြီးပါပြီ", color = MaterialTheme.colorScheme.onPrimaryContainer)
+        Icon(Icons.Default.Check, contentDescription = null, tint = contentColor)
+        Text(text, color = contentColor)
     }
 }

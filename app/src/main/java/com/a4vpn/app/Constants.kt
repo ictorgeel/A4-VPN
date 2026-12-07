@@ -11,6 +11,7 @@ object Constants {
     const val GITHUB_API_TOKEN = ""
     const val GITHUB_API_TOKEN_PREF = "github_api_token"
     const val PREFS = "a4_preferences"
+    const val DARK_THEME = "dark_theme"
     const val SERVER_CACHE = "server_cache"
     const val SERVER_CACHE_FETCHED_AT = "server_cache_fetched_at"
     const val SELECTED_SERVER = "selected_server"

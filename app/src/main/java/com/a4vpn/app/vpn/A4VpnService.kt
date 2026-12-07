@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -19,10 +20,12 @@ class A4VpnService : VpnService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var startupJob: Job? = null
     @Volatile private var manager: SingBoxManager? = null
+    @Volatile private var activeServer: Server? = null
     @Volatile private var stopping = false
+    @Volatile private var reconnectScheduled = false
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val selected = ServerJsonHolder.server
+        val selected = ServerJsonHolder.server ?: activeServer
         if (selected == null) {
             LogStore.add("ဆာဗာရွေးချယ်ထားခြင်း မရှိပါ")
             broadcastState(false)
@@ -32,34 +35,56 @@ class A4VpnService : VpnService() {
         if (startupJob?.isActive == true || manager != null) return START_STICKY
 
         stopping = false
+        activeServer = selected
         startForeground(7, notification())
+        startupJob = serviceScope.launch { startEngine(selected, startId) }
+        return START_STICKY
+    }
+
+    private suspend fun startEngine(selected: Server, startId: Int) {
+        var candidate: SingBoxManager? = null
+        try {
+            LogStore.add("VPN service စတင်နေပါသည်: ${selected.name}")
+            candidate = SingBoxManager(this@A4VpnService, this@A4VpnService) { handleEngineStopped() }
+            candidate.start(selected.outbound)
+            check(candidate.isRunning()) { "libbox service stopped during startup" }
+            if (!isActive || stopping) {
+                candidate.stop()
+                return
+            }
+            manager = candidate
+            broadcastState(true)
+            LogStore.add("VPN tunnel ချိတ်ဆက်ပြီးပါပြီ")
+        } catch (cancelled: CancellationException) {
+            candidate?.stop()
+            broadcastState(false)
+            throw cancelled
+        } catch (error: Throwable) {
+            manager = null
+            candidate?.stop()
+            broadcastState(false)
+            LogStore.add("VPN စတင်၍ မရပါ: ${error.javaClass.simpleName}: ${error.message ?: error}")
+            if (!stopping) stopSelf(startId)
+        }
+    }
+
+    private fun handleEngineStopped() {
+        if (stopping || reconnectScheduled) return
+        manager = null
+        broadcastState(false)
+        val selected = activeServer ?: return
+        reconnectScheduled = true
+        LogStore.add("sing-box ချိတ်ဆက်မှု ပြတ်တောက်ပါသည်။ ပြန်လည်ချိတ်ဆက်နေပါသည်။")
         startupJob = serviceScope.launch {
-            var candidate: SingBoxManager? = null
             try {
-                LogStore.add("VPN service စတင်နေပါသည်: ${selected.name}")
-                candidate = SingBoxManager(this@A4VpnService, this@A4VpnService)
-                candidate.start(selected.outbound)
-                check(candidate.isRunning()) { "libbox service stopped during startup" }
-                if (!isActive || stopping) {
-                    candidate.stop()
-                    return@launch
+                delay(500)
+                if (!stopping && manager == null) {
+                    startEngine(selected, 0)
                 }
-                manager = candidate
-                broadcastState(true)
-                LogStore.add("VPN tunnel ချိတ်ဆက်ပြီးပါပြီ")
-            } catch (cancelled: CancellationException) {
-                candidate?.stop()
-                broadcastState(false)
-                throw cancelled
-            } catch (error: Throwable) {
-                manager = null
-                candidate?.stop()
-                broadcastState(false)
-                LogStore.add("VPN စတင်၍ မရပါ: ${error.javaClass.simpleName}: ${error.message ?: error}")
-                stopSelf(startId)
+            } finally {
+                reconnectScheduled = false
             }
         }
-        return START_STICKY
     }
 
     override fun onDestroy() {
@@ -68,6 +93,7 @@ class A4VpnService : VpnService() {
         startupJob = null
         manager?.stop()
         manager = null
+        activeServer = null
         ServerJsonHolder.server = null
         broadcastState(false)
         serviceScope.cancel()

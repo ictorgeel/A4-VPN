@@ -23,7 +23,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
 
-class SingBoxManager(private val context: Context, private val vpn: VpnService) : CommandServerHandler {
+class SingBoxManager(
+    private val context: Context,
+    private val vpn: VpnService,
+    private val onServiceStopped: () -> Unit = {},
+) : CommandServerHandler {
     private var pfd: ParcelFileDescriptor? = null
     private var commandServer: CommandServer? = null
     private val stopped = AtomicBoolean(false)
@@ -106,7 +110,11 @@ class SingBoxManager(private val context: Context, private val vpn: VpnService) 
         LogStore.add("sing-box အင်ဂျင် ရပ်တန့်ပါပြီ")
     }
 
-    override fun serviceStop() = stop()
+    override fun serviceStop() {
+        val wasRunning = !stopped.get()
+        stop()
+        if (wasRunning) onServiceStopped()
+    }
     override fun serviceReload() {}
     override fun setSystemProxyEnabled(isEnabled: Boolean) {}
     override fun triggerNativeCrash() {}
