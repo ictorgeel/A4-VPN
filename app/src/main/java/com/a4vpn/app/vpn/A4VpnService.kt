@@ -30,6 +30,7 @@ class A4VpnService : VpnService() {
         if (selected == null) {
             LogStore.add("ဆာဗာရွေးချယ်ထားခြင်း မရှိပါ")
             broadcastState(false)
+            stopForeground(true)
             stopSelf(startId)
             return START_NOT_STICKY
         }
@@ -111,6 +112,8 @@ class A4VpnService : VpnService() {
         activeServer = null
         ServerJsonHolder.server = null
         broadcastState(false)
+        stopForeground(true)
+        stopSelf()
         serviceScope.cancel()
         LogStore.add("VPN service ရပ်တန့်ပါပြီ")
         super.onDestroy()
@@ -118,6 +121,7 @@ class A4VpnService : VpnService() {
 
     override fun onRevoke() {
         broadcastState(false)
+        stopForeground(true)
         stopSelf()
         super.onRevoke()
     }

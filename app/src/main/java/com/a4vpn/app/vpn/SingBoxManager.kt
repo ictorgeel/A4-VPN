@@ -28,7 +28,7 @@ class SingBoxManager(
     private val vpn: VpnService,
     private val onServiceStopped: () -> Unit = {},
 ) : CommandServerHandler {
-    private var pfd: ParcelFileDescriptor? = null
+    private var vpnInterface: ParcelFileDescriptor? = null
     private var commandServer: CommandServer? = null
     private val stopped = AtomicBoolean(false)
 
@@ -36,7 +36,7 @@ class SingBoxManager(
         check(commandServer == null) { "sing-box manager is already started" }
         stopped.set(false)
         (context.applicationContext as A4Application).setupLibbox()
-        val platform = PlatformBridge(vpn) { fd -> pfd = fd }
+        val platform = PlatformBridge(vpn) { fd -> vpnInterface = fd }
         val sanitizedOutbound = JSONObject(outbound.toString()).apply {
             // Catalog metadata is not part of a sing-box outbound.
             remove("enabled")
@@ -105,10 +105,13 @@ class SingBoxManager(
     fun stop() {
         if (!stopped.compareAndSet(false, true)) return
         val currentServer = commandServer
-        val currentPfd = pfd
+        val currentVpnInterface = vpnInterface
         commandServer = null
-        pfd = null
-        runCatching { currentServer?.closeService(); currentServer?.close(); currentPfd?.close() }
+        vpnInterface = null
+        runCatching { currentServer?.closeService() }
+        runCatching { currentServer?.close() }
+        runCatching { currentVpnInterface?.close() }
+        LogStore.add("Android VPN interface ပိတ်ပြီးပါပြီ")
         LogStore.add("sing-box အင်ဂျင် ရပ်တန့်ပါပြီ")
     }
 

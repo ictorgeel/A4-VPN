@@ -92,12 +92,18 @@ fun ServerBottomSheet(
             }
             LazyColumn {
                 items(servers, key = { it.id }) { server ->
-                    ListItem(
-                        headlineContent = { Text(server.name) },
-                        supportingContent = { Text("${server.protocol} • ${server.plan}") },
-                        trailingContent = { if (server.id == selected?.id) Text("✓") },
-                        modifier = Modifier.fillMaxWidth().clickable { choose(server) },
-                    )
+                    Card(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, borderColor),
+                    ) {
+                        ListItem(
+                            headlineContent = { Text(server.name) },
+                            supportingContent = { Text("${server.protocol} • ${server.plan}") },
+                            trailingContent = { if (server.id == selected?.id) Text("✓") },
+                            modifier = Modifier.fillMaxWidth().clickable { choose(server) },
+                        )
+                    }
                 }
             }
         }
