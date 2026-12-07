@@ -22,6 +22,8 @@ import io.nekohasekai.libbox.TunOptions
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class SingBoxManager(
     private val context: Context,
@@ -41,7 +43,9 @@ class SingBoxManager(
         }
         stopped.set(false)
         (context.applicationContext as A4Application).setupLibbox()
-        val platform = PlatformBridge(vpn) { fd -> vpnInterface = fd }
+        val platform = PlatformBridge(vpn) { fd ->
+            vpnInterface = fd
+        }
         val sanitizedOutbound = JSONObject(outbound.toString()).apply {
             // Catalog metadata is not part of a sing-box outbound.
             remove("enabled")
@@ -60,6 +64,9 @@ class SingBoxManager(
             LogStore.add("libbox command server စတင်ပြီးပါပြီ")
             it.startOrReloadService(config, OverrideOptions())
         }
+        check(platform.awaitTunEstablished()) {
+            "Android VPN TUN establish အချိန်ကုန်သွားပါသည်။ libbox သည် TUN interface ကို မဖန်တီးနိုင်ပါ။"
+        }
         LogStore.add("sing-box အင်ဂျင် စတင်ပါပြီ — TUN establish ကို စောင့်နေပါသည်")
     }
 
@@ -69,8 +76,10 @@ class SingBoxManager(
         if (!outbound.has("tag")) outbound.put("tag", "proxy")
         val proxyTag = outbound.optString("tag", "proxy")
         val dnsServers = JSONArray()
-            .put(JSONObject().put("type", "udp").put("tag", "cloudflare").put("server", "1.1.1.1"))
-            .put(JSONObject().put("type", "udp").put("tag", "google").put("server", "8.8.8.8"))
+            // DNS resolver traffic must use the selected proxy too; otherwise
+            // Android can show a connected VPN while DNS still bypasses it.
+            .put(JSONObject().put("type", "udp").put("tag", "cloudflare").put("server", "1.1.1.1").put("detour", proxyTag))
+            .put(JSONObject().put("type", "udp").put("tag", "google").put("server", "8.8.8.8").put("detour", proxyTag))
         val dnsRules = JSONArray()
             .put(
                 JSONObject()
@@ -154,6 +163,8 @@ private class PlatformBridge(
     private val vpn: VpnService,
     private val saved: (ParcelFileDescriptor) -> Unit,
 ) : PlatformInterface {
+    private val tunEstablished = CountDownLatch(1)
+
     override fun openTun(options: TunOptions): Int {
         LogStore.add("Android VpnService.Builder ဖြင့် TUN ဖန်တီးနေပါသည်")
         val builder = vpn.Builder()
@@ -169,9 +180,12 @@ private class PlatformBridge(
             .addDnsServer("fdfe:dcba:9876::2")
         val descriptor = builder.establish() ?: error("TUN ဖန်တီး၍ မရပါ")
         saved(descriptor)
-        LogStore.add("Android VPN TUN establish အောင်မြင်ပါသည် — status bar VPN icon ရှိသင့်ပါသည်")
+        tunEstablished.countDown()
+        LogStore.add("Android VpnService TUN establish အောင်မြင်ပါသည် — status bar VPN icon ရှိသင့်ပါသည်")
         return descriptor.fd
     }
+
+    fun awaitTunEstablished(): Boolean = tunEstablished.await(10, TimeUnit.SECONDS)
 
     override fun autoDetectInterfaceControl(fd: Int) { vpn.protect(fd) }
     override fun usePlatformAutoDetectInterfaceControl() = true

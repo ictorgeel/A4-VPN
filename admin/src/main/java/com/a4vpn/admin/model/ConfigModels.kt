@@ -70,7 +70,14 @@ data class ServerDraft(
                 uuid = o.optString("uuid"),
                 flow = o.optString("flow"),
                 enabled = if (item.has("enabled")) item.optBoolean("enabled", true) else true,
-                tls = when (tlsValue) { is Boolean -> tlsValue; is JSONObject -> true; else -> item.optBoolean("tls", true) },
+                // Preserve the catalog when TLS is absent. New drafts still use
+                // ServerDraft.tls=true, but loading an existing plain WebSocket
+                // entry must not turn it into TLS merely by opening the editor.
+                tls = when (tlsValue) {
+                    is Boolean -> tlsValue
+                    is JSONObject -> true
+                    else -> if (item.has("tls")) item.optBoolean("tls", false) else false
+                },
                 serverName = tlsObject?.optString("server_name") ?: o.optString("server_name", item.optString("server_name")),
                 security = o.optString("security", o.optString("xray_security")),
                 fingerprint = utls?.optString("fingerprint") ?: tlsObject?.optString("fingerprint") ?: o.optString("fingerprint"),

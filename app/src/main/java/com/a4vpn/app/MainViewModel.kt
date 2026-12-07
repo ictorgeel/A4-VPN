@@ -97,7 +97,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         ServerRepository.Source.CACHE -> "သိမ်းထားသော ဆာဗာစာရင်းကို အသုံးပြုနေပါသည်။"
                         ServerRepository.Source.FALLBACK -> "မူလ ဆာဗာစာရင်းကို အသုံးပြုနေပါသည်။"
                     }
-                    val selectionWasRemoved = previousSelectionId != null && servers.value.none { it.id == previousSelectionId }
+                    // Replace the selected object too. Keeping the old object here
+                    // would make a refreshed server with the same ID reconnect with
+                    // stale host, port, UUID, or protocol fields.
+                    val replacementSelection = previousSelectionId?.let { id -> servers.value.firstOrNull { it.id == id } }
+                    val selectionWasRemoved = previousSelectionId != null && replacementSelection == null
                     if (selectionWasRemoved) {
                         selected.value = null
                         if (connected.value) {
@@ -107,6 +111,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             connected.value = false
                             connectionError.value = "ရွေးထားသော ဆာဗာကို စာရင်းမှ ဖယ်ရှားလိုက်ပါပြီ။ VPN ကို ဖြုတ်လိုက်ပါသည်။"
                         }
+                    } else if (replacementSelection != null) {
+                        selected.value = replacementSelection
                     } else if (previousSelectionId == null) {
                         selected.value = servers.value.firstOrNull()
                     }
