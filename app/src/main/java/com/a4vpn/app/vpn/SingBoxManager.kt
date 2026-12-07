@@ -22,6 +22,7 @@ import io.nekohasekai.libbox.TunOptions
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -62,7 +63,12 @@ class SingBoxManager(
         commandServer = CommandServer(this, platform).also {
             it.start()
             LogStore.add("libbox command server စတင်ပြီးပါပြီ")
-            it.startOrReloadService(config, OverrideOptions())
+            try {
+                it.startOrReloadService(config, OverrideOptions())
+            } catch (error: Throwable) {
+                LogStore.add("sing-box service စတင်၍ မရပါ: ${error.javaClass.simpleName}: ${error.message ?: error}")
+                throw error
+            }
         }
         check(platform.awaitTunEstablished()) {
             "Android VPN TUN establish အချိန်ကုန်သွားပါသည်။ libbox သည် TUN interface ကို မဖန်တီးနိုင်ပါ။"
@@ -151,7 +157,7 @@ class SingBoxManager(
 
     override fun serviceStop() {
         val wasRunning = !stopped.get()
-        LogStore.add("libbox serviceStop callback ရရှိပါသည်")
+        LogStore.add("sing-box serviceStop callback ရရှိပါသည် — native service ရပ်တန့်သွားပါသည်")
         stop()
         if (wasRunning) onServiceStopped()
     }
@@ -168,25 +174,72 @@ private class PlatformBridge(
     private val saved: (ParcelFileDescriptor) -> Unit,
 ) : PlatformInterface {
     private val tunEstablished = CountDownLatch(1)
+    private val protectedSocketCount = AtomicInteger(0)
 
     override fun openTun(options: TunOptions): Int {
-        LogStore.add("Android VpnService.Builder ဖြင့် TUN ဖန်တီးနေပါသည်")
+        LogStore.add(
+            "Android TUN ဖန်တီးနေပါသည် — autoRoute=${options.autoRoute}, " +
+                "strictRoute=${options.strictRoute}, mtu=${options.mtu}, dnsMode=${options.dnsMode.value}",
+        )
         val builder = vpn.Builder()
             .setSession("A4")
-            .setMtu(Constants.DEFAULT_MTU)
+            .setMtu(options.mtu)
             .setBlocking(false)
-            .addAddress("172.19.0.1", 30)
-            .addAddress("fdfe:dcba:9876::1", 126)
-            .addRoute("0.0.0.0", 0)
-            .addRoute("::", 0)
-            // This address is the sing-box TUN DNS endpoint. DNS packets are
-            // hijacked by the route rule and resolved by dns.servers above.
-            .addDnsServer("172.19.0.2")
-            .addDnsServer("fdfe:dcba:9876::2")
+        var addressCount = 0
+        val inet4Address = options.inet4Address
+        while (inet4Address.hasNext()) {
+            val address = inet4Address.next()
+            builder.addAddress(address.address(), address.prefix())
+            addressCount++
+        }
+        val inet6Address = options.inet6Address
+        while (inet6Address.hasNext()) {
+            val address = inet6Address.next()
+            builder.addAddress(address.address(), address.prefix())
+            addressCount++
+        }
+        check(addressCount > 0) { "sing-box TUN တွင် address မရှိပါ" }
+
+        if (options.autoRoute) {
+            val dnsServers = options.dnsServerAddress
+            while (dnsServers.hasNext()) builder.addDnsServer(dnsServers.next())
+
+            var routeCount = 0
+            val inet4Routes = options.inet4RouteAddress
+            while (inet4Routes.hasNext()) {
+                val route = inet4Routes.next()
+                builder.addRoute(route.address(), route.prefix())
+                routeCount++
+            }
+            val inet6Routes = options.inet6RouteAddress
+            while (inet6Routes.hasNext()) {
+                val route = inet6Routes.next()
+                builder.addRoute(route.address(), route.prefix())
+                routeCount++
+            }
+            if (routeCount == 0) {
+                builder.addRoute("0.0.0.0", 0)
+                builder.addRoute("::", 0)
+                routeCount = 2
+            }
+            val inet4Excludes = options.inet4RouteExcludeAddress
+            while (inet4Excludes.hasNext()) {
+                val route = inet4Excludes.next()
+                builder.excludeRoute(route.address(), route.prefix())
+            }
+            val inet6Excludes = options.inet6RouteExcludeAddress
+            while (inet6Excludes.hasNext()) {
+                val route = inet6Excludes.next()
+                builder.excludeRoute(route.address(), route.prefix())
+            }
+            LogStore.add("Android TUN route ချိတ်ပြီးပါပြီ — ${routeCount} routes, DNS configured")
+        } else {
+            LogStore.add("sing-box TunOptions.autoRoute=false — Android default routes မထည့်ပါ")
+        }
         val descriptor = builder.establish() ?: error("TUN ဖန်တီး၍ မရပါ")
         saved(descriptor)
         tunEstablished.countDown()
-        LogStore.add("Android VpnService TUN establish အောင်မြင်ပါသည် — status bar VPN icon ရှိသင့်ပါသည်")
+        LogStore.add("Android VPN TUN establish အောင်မြင်ပါသည် — fd=${descriptor.fd}, status bar VPN icon ရှိသင့်ပါသည်")
         return descriptor.fd
     }
 
@@ -196,6 +249,7 @@ private class PlatformBridge(
         check(vpn.protect(fd)) {
             "libbox upstream socket ကို Android VPN မှ ကာကွယ်၍ မရပါ။ TUN loop မဖြစ်အောင် VPN စတင်မှုကို ရပ်လိုက်ပါသည်။"
         }
+        LogStore.add("libbox upstream socket TUN loop မဖြစ်အောင် protect ပြီးပါပြီ (#${protectedSocketCount.incrementAndGet()})")
     }
     override fun usePlatformAutoDetectInterfaceControl() = true
     override fun includeAllNetworks() = false
