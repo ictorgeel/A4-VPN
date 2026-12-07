@@ -1,3 +1,20 @@
 {
-  "servers": []
+  "servers": [
+    {
+      "protocol": "VLESS",
+      "type": "vless",
+      "tag": "USA",
+      "server": "66.179.82.12",
+      "server_port": 443,
+      "enabled": true,
+      "uuid": "cd517aa1-c67b-4b96-a7c1-3cf76848fd65",
+      "tls": {
+        "enabled": true
+      },
+      "transport": {
+        "type": "ws",
+        "path": "\/tg-@n4vpn"
+      }
+    }
+  ]
 }
