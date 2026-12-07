@@ -60,7 +60,10 @@ class SingBoxManager(
         }
         val config = buildConfig(sanitizedOutbound)
         Libbox.checkConfig(config)
-        LogStore.add("sing-box ဖွဲ့စည်းပုံ စစ်ဆေးပြီးပါပြီ")
+        LogStore.add(
+            "sing-box ဖွဲ့စည်းပုံ စစ်ဆေးပြီးပါပြီ — outbound=${sanitizedOutbound.optString("tag")}, " +
+                "route.final=${sanitizedOutbound.optString("tag")}, tun.stack=system, full-device-route=true",
+        )
         LogStore.add("libbox CommandServer စတင်နေပါသည်")
         commandServer = CommandServer(this, platform).also {
             it.start()
@@ -115,11 +118,12 @@ class SingBoxManager(
                         // Valid in 1.14.7. It is a no-op in newer versions, but
                         // preserves symmetric UDP mapping semantics on this build.
                         .put("endpoint_independent_nat", true)
-                        // The pinned Android AAR is built with with_gvisor. Use
-                        // its userspace stack for Android's unprivileged TUN;
-                        // the system stack is prone to accepting the VPN while
-                        // delivering no packets on Android devices.
-                        .put("stack", "gvisor")
+                        // Android's VpnService already owns a kernel TUN file
+                        // descriptor. Use sing-box's system L3-to-L4 stack so
+                        // packets read from that descriptor are handed to the
+                        // protected Android sockets without a second userspace
+                        // network stack silently stalling DNS/HTTPS traffic.
+                        .put("stack", "system")
                         .put("dns_mode", "hijack")
                         .put("dns_address", JSONArray().put("172.19.0.2").put("fdfe:dcba:9876::2"))
                 )
@@ -166,7 +170,7 @@ class SingBoxManager(
     override fun serviceReload() {}
     override fun setSystemProxyEnabled(isEnabled: Boolean) {}
     override fun triggerNativeCrash() {}
-    override fun writeDebugMessage(message: String) { LogStore.add(message) }
+    override fun writeDebugMessage(message: String) { LogStore.add("sing-box native: $message") }
     override fun connectSSHAgent() = -1
     override fun getSystemProxyStatus(): SystemProxyStatus? = SystemProxyStatus()
 }
