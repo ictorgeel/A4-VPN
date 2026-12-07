@@ -26,6 +26,10 @@ class A4VpnService : VpnService() {
     @Volatile private var reconnectScheduled = false
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == Constants.ACTION_DISCONNECT) {
+            disconnectNow(startId)
+            return START_NOT_STICKY
+        }
         val selected = ServerJsonHolder.server ?: activeServer
         if (selected == null) {
             LogStore.add("ဆာဗာရွေးချယ်ထားခြင်း မရှိပါ")
@@ -42,6 +46,23 @@ class A4VpnService : VpnService() {
         LogStore.add("Android VPN foreground service စတင်ပါပြီ")
         startupJob = serviceScope.launch { startEngine(selected, startId, reportFailure = true) }
         return START_STICKY
+    }
+
+    private fun disconnectNow(startId: Int) {
+        stopping = true
+        reconnectScheduled = false
+        startupJob?.cancel()
+        startupJob = null
+        manager?.stop()
+        manager = null
+        activeServer = null
+        ServerJsonHolder.server = null
+        broadcastState(false)
+        stopForeground(true)
+        stopSelfResult(startId)
+        stopSelf()
+        serviceScope.cancel()
+        LogStore.add("VPN ဖြုတ်ပြီးပါပြီ — foreground service နှင့် Android VPN interface ပိတ်ပြီးပါပြီ")
     }
 
     private suspend fun startEngine(selected: Server, startId: Int, reportFailure: Boolean): Boolean {

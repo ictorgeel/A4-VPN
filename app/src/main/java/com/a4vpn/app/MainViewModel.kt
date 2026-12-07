@@ -106,7 +106,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun toggle() {
         val server = selected.value ?: return
         if (connected.value) {
-            getApplication<Application>().stopService(Intent(getApplication(), A4VpnService::class.java))
+            getApplication<Application>().startService(
+                Intent(getApplication(), A4VpnService::class.java).setAction(Constants.ACTION_DISCONNECT),
+            )
             connected.value = false
         } else {
             A4VpnService.ServerJsonHolder.server = server

@@ -17,6 +17,7 @@ object Constants {
     const val SELECTED_SERVER = "selected_server"
     const val LOGS = "a4_logs"
     const val NOTIFICATION_CHANNEL = "a4_vpn"
+    const val ACTION_DISCONNECT = "com.a4vpn.app.ACTION_DISCONNECT"
     const val ACTION_VPN_STATE = "com.a4vpn.app.ACTION_VPN_STATE"
     const val EXTRA_VPN_CONNECTED = "connected"
     const val DEFAULT_MTU = 1500
