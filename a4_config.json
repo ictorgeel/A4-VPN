@@ -42,7 +42,7 @@
       },
       "transport": {
         "type": "tcp",
-        "path": "\/",
+        "path": "\/api",
         "headers": {
           "Host": [
             "www.google.com"
