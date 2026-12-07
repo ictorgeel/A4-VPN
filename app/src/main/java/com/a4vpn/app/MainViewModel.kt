@@ -121,7 +121,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         } else {
             connectionError.value = null
             if (!server.enabled || !server.connectable) {
-                connectionError.value = "ဤဆာဗာ၏ ချိတ်ဆက်မှုအချက်အလက် မပြည့်စုံပါ။ Admin တွင် server, port, protocol fields များကို စစ်ဆေးပါ။"
+                connectionError.value = if (server.outbound.optString("type") == "dnstt") {
+                    "DNSTT ချိတ်ဆက်ရန် dnstt-client/local SOCKS forwarding မပါဝင်သေးပါ။"
+                } else {
+                    "ဤဆာဗာ၏ ချိတ်ဆက်မှုအချက်အလက် မပြည့်စုံပါ။ Admin တွင် server, port, protocol fields များကို စစ်ဆေးပါ။"
+                }
                 return
             }
             A4VpnService.ServerJsonHolder.server = server

@@ -34,6 +34,11 @@ class SingBoxManager(
 
     fun start(outbound: JSONObject) {
         check(commandServer == null) { "sing-box manager is already started" }
+        when (outbound.optString("type")) {
+            "dnstt" -> error("DNSTT client မပါဝင်သေးပါ။ dnstt-client/local SOCKS forwarding လိုအပ်ပါသည်။")
+            "vless", "vmess", "hysteria2", "shadowsocks", "ssh" -> Unit
+            else -> error("မပံ့ပိုးသော sing-box outbound type: ${outbound.optString("type")}")
+        }
         stopped.set(false)
         (context.applicationContext as A4Application).setupLibbox()
         val platform = PlatformBridge(vpn) { fd -> vpnInterface = fd }
