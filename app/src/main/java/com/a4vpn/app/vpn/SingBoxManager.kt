@@ -174,6 +174,7 @@ private class PlatformBridge(
         val builder = vpn.Builder()
             .setSession("A4")
             .setMtu(Constants.DEFAULT_MTU)
+            .setBlocking(false)
             .addAddress("172.19.0.1", 30)
             .addAddress("fdfe:dcba:9876::1", 126)
             .addRoute("0.0.0.0", 0)
@@ -191,7 +192,11 @@ private class PlatformBridge(
 
     fun awaitTunEstablished(): Boolean = tunEstablished.await(10, TimeUnit.SECONDS)
 
-    override fun autoDetectInterfaceControl(fd: Int) { vpn.protect(fd) }
+    override fun autoDetectInterfaceControl(fd: Int) {
+        check(vpn.protect(fd)) {
+            "libbox upstream socket ကို Android VPN မှ ကာကွယ်၍ မရပါ။ TUN loop မဖြစ်အောင် VPN စတင်မှုကို ရပ်လိုက်ပါသည်။"
+        }
+    }
     override fun usePlatformAutoDetectInterfaceControl() = true
     override fun includeAllNetworks() = false
     override fun underNetworkExtension() = false
