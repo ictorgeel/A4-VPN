@@ -92,8 +92,27 @@ class SingBoxManager(
             // needs the proxy to be usable first. The resolver sockets are still
             // protected by VpnService.protect(fd); only app payload traffic uses
             // the selected proxy outbound.
-            .put(JSONObject().put("type", "udp").put("tag", "direct-cloudflare").put("server", "1.1.1.1"))
-            .put(JSONObject().put("type", "udp").put("tag", "direct-google").put("server", "8.8.8.8"))
+            // Use DoH over the protected underlying network. Many mobile
+            // networks block UDP/53, which otherwise leaves every app at
+            // "Waiting for network" even though the VPN icon is visible.
+            .put(
+                JSONObject()
+                    .put("type", "https")
+                    .put("tag", "direct-cloudflare")
+                    .put("server", "1.1.1.1")
+                    .put("server_port", 443)
+                    .put("path", "/dns-query")
+                    .put("tls", JSONObject().put("enabled", true).put("server_name", "cloudflare-dns.com")),
+            )
+            .put(
+                JSONObject()
+                    .put("type", "https")
+                    .put("tag", "direct-google")
+                    .put("server", "8.8.8.8")
+                    .put("server_port", 443)
+                    .put("path", "/dns-query")
+                    .put("tls", JSONObject().put("enabled", true).put("server_name", "dns.google")),
+            )
         val dnsRules = JSONArray()
             .put(
                 JSONObject()
