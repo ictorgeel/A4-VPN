@@ -1,6 +1,7 @@
 package com.a4vpn.app.vpn
 
 import android.content.Context
+import android.net.IpPrefix
 import android.net.VpnService
 import android.os.ParcelFileDescriptor
 import com.a4vpn.app.A4Application
@@ -21,6 +22,7 @@ import io.nekohasekai.libbox.StringIterator
 import io.nekohasekai.libbox.TunOptions
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.InetAddress
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.CountDownLatch
@@ -225,12 +227,12 @@ private class PlatformBridge(
             val inet4Excludes = options.inet4RouteExcludeAddress
             while (inet4Excludes.hasNext()) {
                 val route = inet4Excludes.next()
-                builder.excludeRoute(route.address(), route.prefix())
+                builder.excludeRoute(IpPrefix(InetAddress.getByName(route.address()), route.prefix()))
             }
             val inet6Excludes = options.inet6RouteExcludeAddress
             while (inet6Excludes.hasNext()) {
                 val route = inet6Excludes.next()
-                builder.excludeRoute(route.address(), route.prefix())
+                builder.excludeRoute(IpPrefix(InetAddress.getByName(route.address()), route.prefix()))
             }
             LogStore.add("Android TUN route ချိတ်ပြီးပါပြီ — ${routeCount} routes, DNS configured")
         } else {
