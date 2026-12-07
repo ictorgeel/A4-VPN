@@ -18,9 +18,30 @@ data class Server(
         get() = outbound.optString("type").isNotBlank() && outbound.optString("server").isNotBlank()
 
     companion object {
+        private fun protocolLabel(value: String): String = when (value.lowercase()) {
+            "vmess", "v2ray" -> "VMESS"
+            "xray" -> "XRAY"
+            "hysteria", "hysteria2" -> "HYSTERIA"
+            "shadowsocks", "ss" -> "SHADOWSOCKS"
+            "ssh" -> "SSH"
+            "dnstt" -> "DNSTT"
+            else -> "VLESS"
+        }
+
+        private fun singBoxType(value: String): String = when (value.lowercase()) {
+            "vmess", "v2ray" -> "vmess"
+            "xray", "vless" -> "vless"
+            "hysteria", "hysteria2" -> "hysteria2"
+            "shadowsocks", "ss" -> "shadowsocks"
+            "ssh" -> "ssh"
+            "dnstt" -> "dnstt"
+            else -> value.lowercase().ifBlank { "vless" }
+        }
+
         fun fromJson(source: JSONObject, index: Int = 0): Server {
             val outbound = normalizeOutbound(source)
-            val protocol = source.optString("protocol", outbound.optString("type", "VLESS")).ifBlank { "VLESS" }
+            val protocolValue = source.optString("protocol").ifBlank { source.optString("type", outbound.optString("type", "vless")) }
+            val protocol = protocolLabel(protocolValue)
             val displayName = source.optString("name")
                 .ifBlank { source.optString("tag") }
                 .ifBlank { source.optString("Name") }
@@ -31,7 +52,7 @@ data class Server(
                 name = displayName,
                 category = source.optString("category", "ဆာဗာအားလုံး"),
                 plan = source.optString("plan", "အခမဲ့"),
-                protocol = protocol.uppercase(),
+                protocol = protocol,
                 outbound = outbound,
                 enabled = !source.has("enabled") || source.optBoolean("enabled", true),
             )
@@ -39,29 +60,32 @@ data class Server(
 
         private fun normalizeOutbound(source: JSONObject): JSONObject {
             val wrapped = source.optJSONObject("outbound")
-            val original = if (wrapped != null) wrapped else source
-            // Copy only outbound keys understood by sing-box. Catalog metadata such as
-            // enabled/name/category must never be serialized into outbounds[0].
+            val original = wrapped ?: source
+            val protocol = source.optString("protocol").ifBlank { original.optString("type", "vless") }
             val outbound = JSONObject()
-            listOf("type", "tag", "server", "server_port", "uuid", "flow", "packet_encoding", "tls", "transport", "multiplex")
-                .forEach { key -> if (original.has(key)) outbound.put(key, original.opt(key)) }
-            if (!outbound.has("type")) {
-                val protocol = source.optString("protocol", "vless").lowercase()
-                outbound.put("type", if (protocol == "vless") "vless" else protocol)
-            }
+            val keys = listOf(
+                "type", "tag", "server", "server_port", "uuid", "flow", "packet_encoding",
+                "tls", "transport", "multiplex", "alter_id", "security", "method", "cipher",
+                "password", "plugin", "plugin_opts", "user", "username", "private_key",
+                "private_key_passphrase", "obfs", "obfs_password", "nameserver", "public_key",
+                "tunnel_host", "tunnel_port",
+            )
+            keys.forEach { key -> if (original.has(key)) outbound.put(key, original.opt(key)) }
+            outbound.put("type", singBoxType(protocol))
             if (!outbound.has("tag")) outbound.put("tag", source.optString("tag").ifBlank { source.optString("name") }.ifBlank { "proxy" })
-            if (!outbound.has("server")) {
-                outbound.put("server", source.optString("server").ifBlank { source.optString("ServerIP") })
-            }
+            if (!outbound.has("server")) outbound.put("server", source.optString("server").ifBlank { source.optString("ServerIP") })
             if (!outbound.has("server_port")) {
                 val port = source.optString("server_port").ifBlank { source.optString("port") }.toIntOrNull()
                 if (port != null) outbound.put("server_port", port)
             }
-            if (!outbound.has("uuid") && source.has("uuid")) outbound.put("uuid", source.optString("uuid"))
-            if (!outbound.has("flow") && source.has("flow")) outbound.put("flow", source.optString("flow"))
+            listOf("uuid", "flow", "alter_id", "security", "method", "cipher", "password", "plugin", "plugin_opts", "user", "username", "private_key", "private_key_passphrase", "obfs_password", "nameserver", "public_key", "tunnel_host", "tunnel_port").forEach { key ->
+                if (!outbound.has(key) && source.has(key)) outbound.put(key, source.opt(key))
+            }
             normalizeTls(outbound, source)
             normalizeTransport(outbound, source)
+            if (outbound.optString("type") == "vless") outbound.remove("security")
             outbound.remove("enabled")
+            outbound.remove("protocol")
             return outbound
         }
 
@@ -77,20 +101,12 @@ data class Server(
                 return
             }
             val originalTls = value as? JSONObject
-            // tls.fingerprint is not a sing-box 1.14.7 TLS field. The fingerprint
-            // belongs under tls.utls.fingerprint instead.
             tls.put("enabled", true)
-            val sni = originalTls?.optString("server_name").orEmpty()
-                .ifBlank { source.optString("server_name") }
-                .ifBlank { source.optString("sni") }
+            val sni = originalTls?.optString("server_name").orEmpty().ifBlank { source.optString("server_name") }.ifBlank { source.optString("sni") }
             if (sni.isNotBlank()) tls.put("server_name", sni)
             val originalUtls = originalTls?.optJSONObject("utls")
-            val fingerprint = originalUtls?.optString("fingerprint").orEmpty()
-                .ifBlank { originalTls?.optString("fingerprint").orEmpty() }
-                .ifBlank { source.optString("fingerprint") }
-            if (fingerprint.isNotBlank()) {
-                tls.put("utls", JSONObject().put("enabled", true).put("fingerprint", fingerprint))
-            }
+            val fingerprint = originalUtls?.optString("fingerprint").orEmpty().ifBlank { originalTls?.optString("fingerprint").orEmpty() }.ifBlank { source.optString("fingerprint") }
+            if (fingerprint.isNotBlank()) tls.put("utls", JSONObject().put("enabled", true).put("fingerprint", fingerprint))
             outbound.put("tls", tls)
         }
 
@@ -104,12 +120,7 @@ data class Server(
             val path = transport.optString("path").ifBlank { source.optString("path") }
             if (path.isNotBlank()) cleanTransport.put("path", path)
             val rawHeaders = transport.optJSONObject("headers") ?: source.optJSONObject("headers")
-            val host = rawHeaders?.opt("Host")?.let { value ->
-                when (value) {
-                    is JSONArray -> value.optString(0)
-                    else -> value.toString()
-                }
-            }.orEmpty().ifBlank { source.optString("host") }.ifBlank { source.optString("server_name") }
+            val host = rawHeaders?.opt("Host")?.let { value -> if (value is JSONArray) value.optString(0) else value.toString() }.orEmpty().ifBlank { source.optString("host") }.ifBlank { source.optString("server_name") }
             if (host.isNotBlank()) cleanTransport.put("headers", JSONObject().put("Host", host))
             outbound.put("transport", cleanTransport)
         }
@@ -117,19 +128,12 @@ data class Server(
         /** Converts a legacy vless:// entry when the catalog contains one. */
         fun fromLegacyUri(source: JSONObject, uriText: String, index: Int): Server? = runCatching {
             val uri = Uri.parse(uriText)
-            val outbound = JSONObject()
-                .put("type", "vless")
-                .put("tag", source.optString("Name", "VLESS ${index + 1}"))
-                .put("server", uri.host ?: return null)
-                .put("server_port", uri.port.takeIf { it > 0 } ?: 443)
-                .put("uuid", uri.userInfo ?: return null)
+            val outbound = JSONObject().put("type", "vless").put("tag", source.optString("Name", "VLESS ${index + 1}")).put("server", uri.host ?: return null).put("server_port", uri.port.takeIf { it > 0 } ?: 443).put("uuid", uri.userInfo ?: return null)
             val query = uri.queryParameterNames.associateWith { uri.getQueryParameter(it).orEmpty() }
-            val security = query["security"].orEmpty()
-            val tls = security.isNotBlank() && security != "none"
-            if (tls) outbound.put("tls", JSONObject().put("enabled", true).put("server_name", query["sni"].orEmpty().ifBlank { query["host"].orEmpty() }))
+            if (query["security"].orEmpty().isNotBlank() && query["security"] != "none") outbound.put("tls", JSONObject().put("enabled", true).put("server_name", query["sni"].orEmpty().ifBlank { query["host"].orEmpty() }))
             if (uri.path.orEmpty().isNotBlank() || query["type"] == "ws") {
                 val transport = JSONObject().put("type", query["type"].orEmpty().ifBlank { "ws" }).put("path", uri.path.orEmpty())
-                query["host"]?.takeIf { it.isNotBlank() }?.let { transport.put("headers", JSONObject().put("Host", JSONArray().put(it))) }
+                query["host"]?.takeIf { it.isNotBlank() }?.let { transport.put("headers", JSONObject().put("Host", it)) }
                 outbound.put("transport", transport)
             }
             Server(source.optString("id").ifBlank { "server-$index" }, source.optString("Name", "VLESS ${index + 1}"), source.optString("Category", "ဆာဗာအားလုံး"), "အခမဲ့", "VLESS", outbound)

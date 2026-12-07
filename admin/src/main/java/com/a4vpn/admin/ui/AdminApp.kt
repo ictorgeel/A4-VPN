@@ -30,6 +30,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -125,7 +127,8 @@ private fun ServersScreen(vm: AdminViewModel, servers: List<ServerDraft>, loaded
                     Column(Modifier.padding(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(server.tag.ifBlank { "Unnamed VLESS" }, style = MaterialTheme.typography.titleMedium)
+                                Text(server.tag.ifBlank { "Unnamed ${server.protocol}" }, style = MaterialTheme.typography.titleMedium)
+                                Text(server.protocol, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
                                 Text("${server.server}:${server.port} · ${if (server.enabled) "ACTIVE" else "DISABLED"}")
                                 Text("${server.network} · TLS ${if (server.tls) "on" else "off"}", style = MaterialTheme.typography.bodySmall)
                             }
@@ -148,21 +151,66 @@ private fun ServersScreen(vm: AdminViewModel, servers: List<ServerDraft>, loaded
 @Composable
 private fun ServerEditor(initial: ServerDraft, onCancel: () -> Unit, onSave: (ServerDraft) -> Unit) {
     var form by remember(initial) { mutableStateOf(initial) }
-    Scaffold(topBar = { TopAppBar(title = { Text("VLESS Server") }, navigationIcon = { TextButton(onClick = onCancel) { Text("Cancel") } }, actions = { TextButton(onClick = { onSave(form) }) { Text("Done") } }) }) { padding ->
+    var protocolMenu by remember { mutableStateOf(false) }
+    Scaffold(topBar = { TopAppBar(title = { Text("${form.protocol} Server") }, navigationIcon = { TextButton(onClick = onCancel) { Text("Cancel") } }, actions = { TextButton(onClick = { onSave(form) }) { Text("Done") } }) }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("VLESS fields", style = MaterialTheme.typography.titleLarge)
+            Text("Protocol / ချိတ်ဆက်မှုအမျိုးအစား", style = MaterialTheme.typography.titleLarge)
+            androidx.compose.foundation.layout.Box {
+                OutlinedButton(onClick = { protocolMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(form.protocol) }
+                DropdownMenu(expanded = protocolMenu, onDismissRequest = { protocolMenu = false }) {
+                    ServerDraft.protocols.forEach { protocol ->
+                        DropdownMenuItem(text = { Text(protocol) }, onClick = { form = form.copy(protocol = protocol); protocolMenu = false })
+                    }
+                }
+            }
             Field("Tag / server name", form.tag) { form = form.copy(tag = it) }
-            Field("Server address", form.server) { form = form.copy(server = it) }
+            Field("Server address / host", form.server) { form = form.copy(server = it) }
             Field("Server port", form.port) { form = form.copy(port = it) }
-            Field("UUID", form.uuid) { form = form.copy(uuid = it) }
-            Field("Flow (optional)", form.flow) { form = form.copy(flow = it) }
-            Field("Security (optional)", form.security) { form = form.copy(security = it) }
-            Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(form.tls, { form = form.copy(tls = it) }); Text("TLS enabled") }
-            Field("TLS server_name / SNI", form.serverName) { form = form.copy(serverName = it) }
-            Field("TLS fingerprint", form.fingerprint) { form = form.copy(fingerprint = it) }
-            Field("Transport / network", form.network) { form = form.copy(network = it) }
-            Field("WebSocket path (optional)", form.path) { form = form.copy(path = it) }
-            Field("WebSocket Host (optional)", form.host) { form = form.copy(host = it) }
+            when (form.protocol) {
+                "VLESS", "Xray" -> {
+                    Field("UUID", form.uuid) { form = form.copy(uuid = it) }
+                    Field("Flow (optional)", form.flow) { form = form.copy(flow = it) }
+                    Field("Xray security (optional)", form.security) { form = form.copy(security = it) }
+                    Field("Transport / network", form.network) { form = form.copy(network = it) }
+                    Field("Transport path", form.path) { form = form.copy(path = it) }
+                    Field("Transport Host / SNI", form.host) { form = form.copy(host = it) }
+                }
+                "VMess" -> {
+                    Field("UUID", form.uuid) { form = form.copy(uuid = it) }
+                    Field("Alter ID", form.alterId) { form = form.copy(alterId = it) }
+                    Field("Cipher / security", form.security) { form = form.copy(security = it, method = it) }
+                    Field("Transport / network", form.network) { form = form.copy(network = it) }
+                    Field("Transport path", form.path) { form = form.copy(path = it) }
+                    Field("Transport Host", form.host) { form = form.copy(host = it) }
+                }
+                "Hysteria" -> {
+                    Field("Password", form.password) { form = form.copy(password = it) }
+                    Field("Obfs type (optional)", form.obfs) { form = form.copy(obfs = it) }
+                    Field("Obfs password (optional)", form.obfsPassword) { form = form.copy(obfsPassword = it) }
+                }
+                "Shadowsocks" -> {
+                    Field("Method", form.method) { form = form.copy(method = it) }
+                    Field("Password", form.password) { form = form.copy(password = it) }
+                    Field("Plugin (optional)", form.plugin) { form = form.copy(plugin = it) }
+                    Field("Plugin options (optional)", form.pluginOptions) { form = form.copy(pluginOptions = it) }
+                }
+                "SSH" -> {
+                    Field("Username", form.username) { form = form.copy(username = it) }
+                    Field("Password (optional)", form.password) { form = form.copy(password = it) }
+                    Field("Private key (optional)", form.privateKey) { form = form.copy(privateKey = it) }
+                }
+                "DNSTT" -> {
+                    Field("Nameserver / domain", form.nameserver) { form = form.copy(nameserver = it) }
+                    Field("Public key", form.publicKey) { form = form.copy(publicKey = it) }
+                    Field("Tunnel host", form.tunnelHost) { form = form.copy(tunnelHost = it) }
+                    Field("Tunnel port", form.tunnelPort) { form = form.copy(tunnelPort = it) }
+                }
+            }
+            if (form.protocol in setOf("VLESS", "Xray", "VMess", "Hysteria")) {
+                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(form.tls, { form = form.copy(tls = it) }); Text("TLS enabled") }
+                Field("TLS server_name / SNI", form.serverName) { form = form.copy(serverName = it) }
+                Field("TLS uTLS fingerprint (optional)", form.fingerprint) { form = form.copy(fingerprint = it) }
+            }
             Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(form.enabled, { form = form.copy(enabled = it) }); Text("Enabled / အသုံးပြုမည်") }
             Button(onClick = { onSave(form) }, modifier = Modifier.fillMaxWidth()) { Text("Save server") }
         }

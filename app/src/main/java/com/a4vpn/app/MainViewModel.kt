@@ -86,6 +86,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             catalogMessage.value = null
             runCatching { repository.load(force) }
                 .onSuccess { catalog ->
+                    val previousSelectionId = selected.value?.id
                     servers.value = catalog.servers
                     catalogSource.value = catalog.source
                     catalogFetchedAt.value = catalog.fetchedAt
@@ -94,7 +95,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         ServerRepository.Source.CACHE -> "သိမ်းထားသော ဆာဗာစာရင်းကို အသုံးပြုနေပါသည်။"
                         ServerRepository.Source.FALLBACK -> "မူလ ဆာဗာစာရင်းကို အသုံးပြုနေပါသည်။"
                     }
-                    if (selected.value == null || servers.value.none { it.id == selected.value?.id }) {
+                    if (previousSelectionId != null && servers.value.none { it.id == previousSelectionId }) {
+                        selected.value = null
+                    } else if (previousSelectionId == null) {
                         selected.value = servers.value.firstOrNull()
                     }
                 }

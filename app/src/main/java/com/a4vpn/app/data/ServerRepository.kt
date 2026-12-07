@@ -29,17 +29,16 @@ class ServerRepository(context: Context) {
             if (remote.isSuccess) {
                 val raw = remote.getOrThrow()
                 val servers = parseServers(raw)
-                require(servers.isNotEmpty()) { "ဆာဗာစာရင်းအလွတ်ဖြစ်နေပါသည်" }
                 val now = System.currentTimeMillis()
                 prefs.edit().putString(Constants.SERVER_CACHE, raw).putLong(Constants.SERVER_CACHE_FETCHED_AT, now).apply()
                 return@withContext Catalog(servers, Source.REMOTE, now)
             }
             val message = remote.exceptionOrNull()?.message ?: "ကွန်ရက်အမှား"
-            val cachedCatalog = cached?.let { runCatching { parseServers(it) }.getOrNull() }?.takeIf { it.isNotEmpty() }
+            val cachedCatalog = cached?.let { runCatching { parseServers(it) }.getOrNull() }
             if (cachedCatalog != null) return@withContext Catalog(cachedCatalog, Source.CACHE, cachedAt, "အသစ်ယူ၍ မရပါ။ သိမ်းထားသောစာရင်းကို အသုံးပြုနေပါသည်။ ($message)")
             return@withContext Catalog(parseServers(FALLBACK), Source.FALLBACK, 0L, "အသစ်ယူ၍ မရပါ။ မူလစာရင်းကို အသုံးပြုနေပါသည်။ ($message)")
         }
-        val cachedCatalog = cached?.let { runCatching { parseServers(it) }.getOrNull() }?.takeIf { it.isNotEmpty() }
+        val cachedCatalog = cached?.let { runCatching { parseServers(it) }.getOrNull() }
         if (cachedCatalog != null) return@withContext Catalog(cachedCatalog, Source.CACHE, cachedAt)
         Catalog(parseServers(FALLBACK), Source.FALLBACK, 0L, "အွန်လိုင်းစာရင်းကို ရယူရန် အသစ်ယူရန် ခလုတ်ကို နှိပ်ပါ။")
     }
