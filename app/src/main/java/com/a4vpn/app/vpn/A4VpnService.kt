@@ -25,6 +25,7 @@ class A4VpnService : VpnService() {
         val selected = ServerJsonHolder.server
         if (selected == null) {
             LogStore.add("ဆာဗာရွေးချယ်ထားခြင်း မရှိပါ")
+            broadcastState(false)
             stopSelf(startId)
             return START_NOT_STICKY
         }
@@ -44,13 +45,16 @@ class A4VpnService : VpnService() {
                     return@launch
                 }
                 manager = candidate
+                broadcastState(true)
                 LogStore.add("VPN tunnel ချိတ်ဆက်ပြီးပါပြီ")
             } catch (cancelled: CancellationException) {
                 candidate?.stop()
+                broadcastState(false)
                 throw cancelled
             } catch (error: Throwable) {
                 manager = null
                 candidate?.stop()
+                broadcastState(false)
                 LogStore.add("VPN စတင်၍ မရပါ: ${error.javaClass.simpleName}: ${error.message ?: error}")
                 stopSelf(startId)
             }
@@ -65,14 +69,24 @@ class A4VpnService : VpnService() {
         manager?.stop()
         manager = null
         ServerJsonHolder.server = null
+        broadcastState(false)
         serviceScope.cancel()
         LogStore.add("VPN service ရပ်တန့်ပါပြီ")
         super.onDestroy()
     }
 
     override fun onRevoke() {
+        broadcastState(false)
         stopSelf()
         super.onRevoke()
+    }
+
+    private fun broadcastState(isConnected: Boolean) {
+        sendBroadcast(
+            Intent(Constants.ACTION_VPN_STATE)
+                .setPackage(packageName)
+                .putExtra(Constants.EXTRA_VPN_CONNECTED, isConnected),
+        )
     }
 
     private fun notification(): Notification = NotificationCompat.Builder(this, Constants.NOTIFICATION_CHANNEL)
