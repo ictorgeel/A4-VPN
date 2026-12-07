@@ -107,7 +107,11 @@ class SingBoxManager(
                         // Valid in 1.14.7. It is a no-op in newer versions, but
                         // preserves symmetric UDP mapping semantics on this build.
                         .put("endpoint_independent_nat", true)
-                        .put("stack", "system")
+                        // The pinned Android AAR is built with with_gvisor. Use
+                        // its userspace stack for Android's unprivileged TUN;
+                        // the system stack is prone to accepting the VPN while
+                        // delivering no packets on Android devices.
+                        .put("stack", "gvisor")
                         .put("dns_mode", "hijack")
                         .put("dns_address", JSONArray().put("172.19.0.2").put("fdfe:dcba:9876::2"))
                 )

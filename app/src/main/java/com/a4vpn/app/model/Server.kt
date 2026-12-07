@@ -167,7 +167,7 @@ data class Server(
             val value = original.opt("tls").takeUnless { it == JSONObject.NULL } ?: source.opt("tls").takeUnless { it == JSONObject.NULL }
             val enabled = when (value) {
                 is Boolean -> value
-                is JSONObject -> true
+                is JSONObject -> value.optBoolean("enabled", true)
                 else -> firstString(original, source, "server_name", "sni", "fingerprint", "reality_public_key").isNotBlank()
             }
             if (!enabled) return

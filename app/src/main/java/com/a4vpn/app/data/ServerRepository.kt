@@ -45,11 +45,10 @@ class ServerRepository(context: Context) {
 
     private fun fetchRemote(): String {
         val token = prefs.getString(Constants.GITHUB_API_TOKEN_PREF, "").orEmpty().ifBlank { Constants.GITHUB_API_TOKEN }
-        val apiError = if (token.isNotBlank()) runCatching { fetchContentsApi(token) }.getOrNull() else null
-        if (apiError != null) return apiError
+        val api = runCatching { fetchContentsApi(token) }
+        if (api.isSuccess) return api.getOrThrow()
         return runCatching { fetchRaw() }.getOrElse { rawError ->
-            if (token.isNotBlank()) throw IOException("GitHub API နှင့် raw URL နှစ်ခုလုံး မအောင်မြင်ပါ: ${rawError.message}")
-            throw rawError
+            throw IOException("GitHub Contents API နှင့် raw URL နှစ်ခုလုံး မအောင်မြင်ပါ: ${rawError.message}")
         }
     }
 
