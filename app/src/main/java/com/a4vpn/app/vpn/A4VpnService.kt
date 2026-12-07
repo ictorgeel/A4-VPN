@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -48,7 +49,7 @@ class A4VpnService : VpnService() {
             candidate = SingBoxManager(this@A4VpnService, this@A4VpnService) { handleEngineStopped() }
             candidate.start(selected.outbound)
             check(candidate.isRunning()) { "libbox service stopped during startup" }
-            if (!isActive || stopping) {
+            if (!currentCoroutineContext().isActive || stopping) {
                 candidate.stop()
                 return
             }
