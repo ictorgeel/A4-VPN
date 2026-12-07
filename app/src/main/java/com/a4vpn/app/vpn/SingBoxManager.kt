@@ -87,10 +87,13 @@ class SingBoxManager(
         if (!outbound.has("tag")) outbound.put("tag", "proxy")
         val proxyTag = outbound.optString("tag", "proxy")
         val dnsServers = JSONArray()
-            // DNS resolver traffic must use the selected proxy too; otherwise
-            // Android can show a connected VPN while DNS still bypasses it.
-            .put(JSONObject().put("type", "udp").put("tag", "cloudflare").put("server", "1.1.1.1").put("detour", proxyTag))
-            .put(JSONObject().put("type", "udp").put("tag", "google").put("server", "8.8.8.8").put("detour", proxyTag))
+            // Resolve outside the proxy to avoid a startup circular dependency:
+            // the proxy needs DNS for a hostname, while DNS through the proxy
+            // needs the proxy to be usable first. The resolver sockets are still
+            // protected by VpnService.protect(fd); only app payload traffic uses
+            // the selected proxy outbound.
+            .put(JSONObject().put("type", "udp").put("tag", "direct-cloudflare").put("server", "1.1.1.1").put("detour", "direct"))
+            .put(JSONObject().put("type", "udp").put("tag", "direct-google").put("server", "8.8.8.8").put("detour", "direct"))
         val dnsRules = JSONArray()
             .put(
                 JSONObject()
@@ -100,7 +103,7 @@ class SingBoxManager(
         return JSONObject()
             .put("log", JSONObject().put("level", "info"))
             // sing-box 1.14+ DNS server objects; no legacy string server entries.
-            .put("dns", JSONObject().put("servers", dnsServers).put("final", "cloudflare"))
+            .put("dns", JSONObject().put("servers", dnsServers).put("final", "direct-cloudflare").put("strategy", "prefer_ipv4"))
             // Do not ask libbox to initialize its persistent cache file on Android startup.
             .put("experimental", JSONObject().put("cache_file", JSONObject().put("enabled", false)))
             .put(
@@ -142,6 +145,10 @@ class SingBoxManager(
                     // interface-monitor race while allowing libbox to protect its own sockets.
                     .put("auto_detect_interface", true)
                     .put("override_android_vpn", true)
+                    .put(
+                        "default_domain_resolver",
+                        JSONObject().put("server", "direct-cloudflare").put("strategy", "prefer_ipv4"),
+                    )
                     .put("rules", dnsRules)
                     .put("final", proxyTag)
             )
