@@ -12,6 +12,26 @@
         "type": "ws",
         "path": "\/tg-@n4vpn"
       }
+    },
+    {
+      "protocol": "VLESS",
+      "type": "vless",
+      "tag": "ထိုင်း",
+      "server": "170.114.45.229",
+      "server_port": 443,
+      "enabled": true,
+      "uuid": "039834ce-b951-4867-829f-065f63ef4f4b။",
+      "tls": {
+        "server_name": "game.ooreedoo.click",
+        "enabled": true
+      },
+      "transport": {
+        "type": "tcp",
+        "path": "\/api",
+        "headers": {
+          "Host": "game.ooreedoo.click"
+        }
+      }
     }
   ]
 }
