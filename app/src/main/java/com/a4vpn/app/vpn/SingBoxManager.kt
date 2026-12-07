@@ -92,8 +92,8 @@ class SingBoxManager(
             // needs the proxy to be usable first. The resolver sockets are still
             // protected by VpnService.protect(fd); only app payload traffic uses
             // the selected proxy outbound.
-            .put(JSONObject().put("type", "udp").put("tag", "direct-cloudflare").put("server", "1.1.1.1").put("detour", "direct"))
-            .put(JSONObject().put("type", "udp").put("tag", "direct-google").put("server", "8.8.8.8").put("detour", "direct"))
+            .put(JSONObject().put("type", "udp").put("tag", "direct-cloudflare").put("server", "1.1.1.1"))
+            .put(JSONObject().put("type", "udp").put("tag", "direct-google").put("server", "8.8.8.8"))
         val dnsRules = JSONArray()
             .put(
                 JSONObject()
