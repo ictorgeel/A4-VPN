@@ -20,6 +20,7 @@ object Constants {
     const val ACTION_DISCONNECT = "com.a4vpn.app.ACTION_DISCONNECT"
     const val ACTION_VPN_STATE = "com.a4vpn.app.ACTION_VPN_STATE"
     const val EXTRA_VPN_CONNECTED = "connected"
+    const val EXTRA_VPN_ERROR = "error"
     const val DEFAULT_MTU = 1500
     const val SERVER_CONNECT_TIMEOUT_MS = 10_000
     const val SERVER_READ_TIMEOUT_MS = 15_000

@@ -25,6 +25,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val servers = MutableStateFlow<List<Server>>(emptyList())
     val selected = MutableStateFlow<Server?>(null)
     val connected = MutableStateFlow(false)
+    val connectionError = MutableStateFlow<String?>(null)
     val darkTheme = MutableStateFlow(preferences.getBoolean(Constants.DARK_THEME, false))
     val showServers = MutableStateFlow(false)
     val logs = LogStore.lines
@@ -40,6 +41,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == Constants.ACTION_VPN_STATE) {
                 connected.value = intent.getBooleanExtra(Constants.EXTRA_VPN_CONNECTED, false)
+                connectionError.value = intent.getStringExtra(Constants.EXTRA_VPN_ERROR).orEmpty().ifBlank { null }
                 if (connected.value) startedAt = System.currentTimeMillis()
             }
         }
@@ -107,13 +109,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun toggle() {
-        val server = selected.value ?: return
+        val server = selected.value ?: run {
+            connectionError.value = "ချိတ်ဆက်ရန် ဆာဗာကို အရင်ရွေးချယ်ပါ။"
+            return
+        }
         if (connected.value) {
             getApplication<Application>().startService(
                 Intent(getApplication(), A4VpnService::class.java).setAction(Constants.ACTION_DISCONNECT),
             )
             connected.value = false
         } else {
+            connectionError.value = null
+            if (!server.enabled || !server.connectable) {
+                connectionError.value = "ဤဆာဗာ၏ ချိတ်ဆက်မှုအချက်အလက် မပြည့်စုံပါ။ Admin တွင် server, port, protocol fields များကို စစ်ဆေးပါ။"
+                return
+            }
             A4VpnService.ServerJsonHolder.server = server
             ContextCompat.startForegroundService(getApplication(), Intent(getApplication(), A4VpnService::class.java))
         }

@@ -90,7 +90,7 @@ class A4VpnService : VpnService() {
             candidate?.stop()
             LogStore.add("VPN စတင်၍ မရပါ: ${error.javaClass.simpleName}: ${error.message ?: error}")
             if (reportFailure) {
-                broadcastState(false)
+                broadcastState(false, "ချိတ်ဆက်၍ မရပါ: ${error.message ?: error.javaClass.simpleName}")
                 if (!stopping) stopSelf(startId)
             }
             false
@@ -115,7 +115,7 @@ class A4VpnService : VpnService() {
                 }
                 if (!stopping) {
                     LogStore.add("VPN ပြန်လည်ချိတ်ဆက်၍ မရပါ။")
-                    broadcastState(false)
+                    broadcastState(false, "VPN ပြန်လည်ချိတ်ဆက်၍ မရပါ။")
                     stopSelf()
                 }
             } finally {
@@ -147,11 +147,12 @@ class A4VpnService : VpnService() {
         super.onRevoke()
     }
 
-    private fun broadcastState(isConnected: Boolean) {
+    private fun broadcastState(isConnected: Boolean, error: String? = null) {
         sendBroadcast(
             Intent(Constants.ACTION_VPN_STATE)
                 .setPackage(packageName)
-                .putExtra(Constants.EXTRA_VPN_CONNECTED, isConnected),
+                .putExtra(Constants.EXTRA_VPN_CONNECTED, isConnected)
+                .putExtra(Constants.EXTRA_VPN_ERROR, error ?: "")
         )
     }
 

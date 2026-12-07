@@ -15,7 +15,18 @@ data class Server(
     val enabled: Boolean = true,
 ) {
     val connectable: Boolean
-        get() = outbound.optString("type").isNotBlank() && outbound.optString("server").isNotBlank()
+        get() {
+            if (outbound.optString("type").isBlank() || outbound.optString("server").isBlank()) return false
+            if (outbound.optInt("server_port", 0) !in 1..65535) return false
+            return when (outbound.optString("type")) {
+                "vless", "vmess" -> outbound.optString("uuid").isNotBlank()
+                "shadowsocks" -> outbound.optString("method").isNotBlank() && outbound.optString("password").isNotBlank()
+                "hysteria2" -> outbound.optString("password").isNotBlank()
+                "ssh" -> outbound.optString("user").ifBlank { outbound.optString("username") }.isNotBlank()
+                "dnstt" -> outbound.optString("nameserver").isNotBlank() || outbound.optString("tunnel_host").isNotBlank()
+                else -> true
+            }
+        }
 
     companion object {
         private fun protocolLabel(value: String): String = when (value.lowercase()) {
@@ -73,14 +84,19 @@ data class Server(
             keys.forEach { key -> if (original.has(key)) outbound.put(key, original.opt(key)) }
             outbound.put("type", singBoxType(protocol))
             if (!outbound.has("tag")) outbound.put("tag", source.optString("tag").ifBlank { source.optString("name") }.ifBlank { "proxy" })
-            if (!outbound.has("server")) outbound.put("server", source.optString("server").ifBlank { source.optString("ServerIP") })
+            if (!outbound.has("server")) {
+                outbound.put("server", original.optString("server").ifBlank { source.optString("server").ifBlank { source.optString("host").ifBlank { source.optString("ServerIP") } } })
+            }
             if (!outbound.has("server_port")) {
-                val port = source.optString("server_port").ifBlank { source.optString("port") }.toIntOrNull()
+                val port = original.optString("server_port").ifBlank { original.optString("port") }.ifBlank { source.optString("server_port").ifBlank { source.optString("port") } }.toIntOrNull()
                 if (port != null) outbound.put("server_port", port)
             }
-            listOf("uuid", "flow", "alter_id", "security", "method", "cipher", "password", "plugin", "plugin_opts", "user", "username", "private_key", "private_key_passphrase", "obfs_password", "nameserver", "public_key", "tunnel_host", "tunnel_port").forEach { key ->
+            listOf("uuid", "flow", "alter_id", "security", "method", "cipher", "password", "plugin", "plugin_opts", "plugin_options", "user", "username", "private_key", "private_key_passphrase", "obfs_password", "nameserver", "public_key", "tunnel_host", "tunnel_port").forEach { key ->
                 if (!outbound.has(key) && source.has(key)) outbound.put(key, source.opt(key))
             }
+            if (!outbound.has("method") && outbound.has("cipher")) outbound.put("method", outbound.opt("cipher"))
+            if (!outbound.has("plugin_opts") && outbound.has("plugin_options")) outbound.put("plugin_opts", outbound.opt("plugin_options"))
+            outbound.remove("plugin_options")
             normalizeTls(outbound, source)
             normalizeTransport(outbound, source)
             if (outbound.optString("type") == "vless") outbound.remove("security")

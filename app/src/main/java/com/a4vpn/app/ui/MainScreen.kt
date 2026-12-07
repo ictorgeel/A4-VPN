@@ -42,6 +42,7 @@ import kotlinx.coroutines.delay
 fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
     val selected by vm.selected.collectAsState()
     val connected by vm.connected.collectAsState()
+    val connectionError by vm.connectionError.collectAsState()
     val servers by vm.servers.collectAsState()
     val duration by vm.duration.collectAsState()
     val speed by vm.speed.collectAsState()
@@ -74,6 +75,14 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
                 if (connected) "ချိတ်ဆက်ပြီးပါပြီ" else "ချိတ်ဆက်ထားခြင်း မရှိပါ",
                 style = MaterialTheme.typography.headlineSmall,
             )
+            if (!connectionError.isNullOrBlank()) {
+                Text(
+                    connectionError!!,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 10.dp),
+                )
+            }
             Spacer(Modifier.height(38.dp))
             Button(onClick = onConnect, shape = CircleShape, modifier = Modifier.size(190.dp)) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
