@@ -1,5 +1,6 @@
 package com.a4vpn.app.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -8,15 +9,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import com.a4vpn.app.data.ServerRepository
 import com.a4vpn.app.model.Server
@@ -36,15 +41,31 @@ fun ServerBottomSheet(
     choose: (Server) -> Unit,
     refresh: () -> Unit,
 ) {
+    val borderColor = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color.White else Color.Black
+
     ModalBottomSheet(onDismissRequest = { selected?.let(choose) }) {
         Column(Modifier.fillMaxWidth().padding(20.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("ဆာဗာ ရွေးချယ်ရန်", style = MaterialTheme.typography.titleLarge)
-                TextButton(onClick = refresh, enabled = !refreshing) {
-                    Text(if (refreshing) "ရယူနေပါသည်..." else "ဆာဗာစာရင်း အသစ်ယူရန်")
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, borderColor),
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text("ဆာဗာ ရွေးချယ်ရန်", style = MaterialTheme.typography.titleLarge)
+                    OutlinedButton(
+                        onClick = refresh,
+                        enabled = !refreshing,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, borderColor),
+                    ) {
+                        Text(if (refreshing) "ရယူနေပါသည်..." else "ဆာဗာစာရင်း အသစ်ယူရန်")
+                    }
                 }
             }
-            if (refreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (refreshing) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
             Text(
                 text = when (source) {
                     ServerRepository.Source.REMOTE -> "အွန်လိုင်းစာရင်း"

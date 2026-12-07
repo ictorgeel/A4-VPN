@@ -12,13 +12,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -32,6 +32,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import com.a4vpn.app.MainViewModel
 import kotlinx.coroutines.delay
@@ -48,6 +50,7 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
     val catalogMessage by vm.catalogMessage.collectAsState()
     val catalogSource by vm.catalogSource.collectAsState()
     val catalogFetchedAt by vm.catalogFetchedAt.collectAsState()
+    val borderColor = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color.White else Color.Black
     var badgeText by remember { mutableStateOf<String?>(null) }
     var previousConnectionState by remember { mutableStateOf<Boolean?>(null) }
 
@@ -86,7 +89,7 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
                 onClick = { vm.showServers.value = true },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                border = BorderStroke(1.dp, borderColor),
             ) {
                 Column(Modifier.padding(18.dp)) {
                     Text(selected?.name ?: "ဆာဗာ ရွေးချယ်ရန်", style = MaterialTheme.typography.titleMedium)

@@ -49,11 +49,13 @@ class SingBoxManager(
         val config = buildConfig(sanitizedOutbound)
         Libbox.checkConfig(config)
         LogStore.add("sing-box ဖွဲ့စည်းပုံ စစ်ဆေးပြီးပါပြီ")
+        LogStore.add("libbox CommandServer စတင်နေပါသည်")
         commandServer = CommandServer(this, platform).also {
             it.start()
+            LogStore.add("libbox command server စတင်ပြီးပါပြီ")
             it.startOrReloadService(config, OverrideOptions())
         }
-        LogStore.add("sing-box အင်ဂျင် စတင်ပါပြီ")
+        LogStore.add("sing-box အင်ဂျင် စတင်ပါပြီ — TUN establish ကို စောင့်နေပါသည်")
     }
 
     fun isRunning(): Boolean = commandServer != null && !stopped.get()
@@ -112,6 +114,7 @@ class SingBoxManager(
 
     override fun serviceStop() {
         val wasRunning = !stopped.get()
+        LogStore.add("libbox serviceStop callback ရရှိပါသည်")
         stop()
         if (wasRunning) onServiceStopped()
     }
@@ -128,6 +131,7 @@ private class PlatformBridge(
     private val saved: (ParcelFileDescriptor) -> Unit,
 ) : PlatformInterface {
     override fun openTun(options: TunOptions): Int {
+        LogStore.add("Android VpnService.Builder ဖြင့် TUN ဖန်တီးနေပါသည်")
         val builder = vpn.Builder()
             .setSession("A4")
             .setMtu(Constants.DEFAULT_MTU)
@@ -138,6 +142,7 @@ private class PlatformBridge(
         runCatching { builder.addDisallowedApplication(vpn.packageName) }
         val descriptor = builder.establish() ?: error("TUN ဖန်တီး၍ မရပါ")
         saved(descriptor)
+        LogStore.add("Android VPN TUN establish အောင်မြင်ပါသည် — status bar VPN icon ရှိသင့်ပါသည်")
         return descriptor.fd
     }
 

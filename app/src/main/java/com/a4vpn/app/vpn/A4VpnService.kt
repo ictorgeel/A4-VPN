@@ -38,49 +38,63 @@ class A4VpnService : VpnService() {
         stopping = false
         activeServer = selected
         startForeground(7, notification())
-        startupJob = serviceScope.launch { startEngine(selected, startId) }
+        LogStore.add("Android VPN foreground service စတင်ပါပြီ")
+        startupJob = serviceScope.launch { startEngine(selected, startId, reportFailure = true) }
         return START_STICKY
     }
 
-    private suspend fun startEngine(selected: Server, startId: Int) {
+    private suspend fun startEngine(selected: Server, startId: Int, reportFailure: Boolean): Boolean {
         var candidate: SingBoxManager? = null
-        try {
-            LogStore.add("VPN service စတင်နေပါသည်: ${selected.name}")
+        return try {
+            LogStore.add("VPN service စတင်နေပါသည်: ${selected.name} (${selected.hostLabel()})")
             candidate = SingBoxManager(this@A4VpnService, this@A4VpnService) { handleEngineStopped() }
             candidate.start(selected.outbound)
             check(candidate.isRunning()) { "libbox service stopped during startup" }
             if (!currentCoroutineContext().isActive || stopping) {
                 candidate.stop()
-                return
+                false
+            } else {
+                manager = candidate
+                broadcastState(true)
+                LogStore.add("VPN tunnel ချိတ်ဆက်ပြီးပါပြီ — Android VPN TUN active")
+                true
             }
-            manager = candidate
-            broadcastState(true)
-            LogStore.add("VPN tunnel ချိတ်ဆက်ပြီးပါပြီ")
         } catch (cancelled: CancellationException) {
             candidate?.stop()
-            broadcastState(false)
+            if (reportFailure) broadcastState(false)
             throw cancelled
         } catch (error: Throwable) {
             manager = null
             candidate?.stop()
-            broadcastState(false)
             LogStore.add("VPN စတင်၍ မရပါ: ${error.javaClass.simpleName}: ${error.message ?: error}")
-            if (!stopping) stopSelf(startId)
+            if (reportFailure) {
+                broadcastState(false)
+                if (!stopping) stopSelf(startId)
+            }
+            false
         }
     }
 
     private fun handleEngineStopped() {
         if (stopping || reconnectScheduled) return
         manager = null
-        broadcastState(false)
         val selected = activeServer ?: return
         reconnectScheduled = true
-        LogStore.add("sing-box ချိတ်ဆက်မှု ပြတ်တောက်ပါသည်။ ပြန်လည်ချိတ်ဆက်နေပါသည်။")
+        // Keep the foreground service and the user-facing connected state during a
+        // short engine restart. Only a final failure becomes a real disconnect.
+        LogStore.add("sing-box ချိတ်ဆက်မှု ပြတ်တောက်ပါသည်။ VPN ကို ပြန်လည်ချိတ်ဆက်နေပါသည်။")
         startupJob = serviceScope.launch {
             try {
-                delay(500)
-                if (!stopping && manager == null) {
-                    startEngine(selected, 0)
+                repeat(MAX_RECONNECT_ATTEMPTS) { attempt ->
+                    delay(if (attempt == 0) 300L else 1_500L)
+                    if (stopping) return@launch
+                    LogStore.add("ပြန်လည်ချိတ်ဆက်ရန် ကြိုးစားမှု ${attempt + 1}/$MAX_RECONNECT_ATTEMPTS")
+                    if (startEngine(selected, 0, reportFailure = false)) return@launch
+                }
+                if (!stopping) {
+                    LogStore.add("VPN ပြန်လည်ချိတ်ဆက်၍ မရပါ။")
+                    broadcastState(false)
+                    stopSelf()
                 }
             } finally {
                 reconnectScheduled = false
@@ -123,6 +137,12 @@ class A4VpnService : VpnService() {
         .setOngoing(true)
         .setCategory(NotificationCompat.CATEGORY_SERVICE)
         .build()
+
+    private fun Server.hostLabel(): String = outbound.optString("server", "မသိရသေးပါ")
+
+    companion object {
+        private const val MAX_RECONNECT_ATTEMPTS = 5
+    }
 
     object ServerJsonHolder {
         @Volatile var server: Server? = null
