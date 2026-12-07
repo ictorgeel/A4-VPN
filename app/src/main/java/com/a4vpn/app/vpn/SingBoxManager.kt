@@ -71,6 +71,8 @@ class SingBoxManager(
         val dnsServers = JSONArray()
             .put(JSONObject().put("type", "udp").put("tag", "cloudflare").put("server", "1.1.1.1"))
             .put(JSONObject().put("type", "udp").put("tag", "google").put("server", "8.8.8.8"))
+        val dnsRules = JSONArray()
+            .put(JSONObject().put("ip_cidr", JSONArray().put("172.19.0.2/32")).put("action", "hijack-dns"))
         return JSONObject()
             .put("log", JSONObject().put("level", "info"))
             // sing-box 1.14+ DNS server objects; no legacy string server entries.
@@ -86,7 +88,9 @@ class SingBoxManager(
                         .put("address", JSONArray().put("172.19.0.1/30"))
                         .put("mtu", Constants.DEFAULT_MTU)
                         .put("auto_route", true)
-                        .put("strict_route", false)
+                        .put("strict_route", true)
+                        .put("dns_mode", "hijack")
+                        .put("dns_address", JSONArray().put("172.19.0.2"))
                 )
             )
             .put(
@@ -100,8 +104,10 @@ class SingBoxManager(
                 "route",
                 JSONObject()
                     // Android's protected TUN path is the source of truth; avoid a missing
-                    // interface-monitor race that produces "no available network interface".
-                    .put("auto_detect_interface", false)
+                    // interface-monitor race while allowing libbox to protect its own sockets.
+                    .put("auto_detect_interface", true)
+                    .put("override_android_vpn", true)
+                    .put("rules", dnsRules)
                     .put("final", proxyTag)
             )
             .toString()
@@ -145,8 +151,9 @@ private class PlatformBridge(
             .setMtu(Constants.DEFAULT_MTU)
             .addAddress("172.19.0.1", 30)
             .addRoute("0.0.0.0", 0)
-            .addDnsServer("1.1.1.1")
-            .addDnsServer("8.8.8.8")
+            // This address is the sing-box TUN DNS endpoint. DNS packets are
+            // hijacked by the route rule and resolved by dns.servers above.
+            .addDnsServer("172.19.0.2")
         runCatching { builder.addDisallowedApplication(vpn.packageName) }
         val descriptor = builder.establish() ?: error("TUN ဖန်တီး၍ မရပါ")
         saved(descriptor)

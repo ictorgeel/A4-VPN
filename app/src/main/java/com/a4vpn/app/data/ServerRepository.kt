@@ -55,7 +55,7 @@ class ServerRepository(context: Context) {
 
     private fun fetchContentsApi(token: String): String {
         val path = Constants.GITHUB_FILE_PATH.split('/').joinToString("/") { URLEncoder.encode(it, "UTF-8") }
-        val url = "https://api.github.com/repos/${Constants.GITHUB_OWNER}/${Constants.GITHUB_REPO}/contents/$path?ref=${URLEncoder.encode(Constants.GITHUB_BRANCH, "UTF-8")}"
+        val url = "https://api.github.com/repos/${Constants.GITHUB_OWNER}/${Constants.GITHUB_REPO}/contents/$path?ref=${URLEncoder.encode(Constants.GITHUB_BRANCH, "UTF-8")}&a4_refresh=${System.currentTimeMillis()}"
         val body = request(url, token)
         val encoded = body.optString("content").replace("\n", "").replace("\\n", "")
         require(encoded.isNotBlank()) { "GitHub Contents API response တွင် content မရှိပါ" }
@@ -64,7 +64,9 @@ class ServerRepository(context: Context) {
 
     private fun fetchRaw(): String {
         require(Constants.SERVER_JSON_URL.startsWith("https://")) { "ဆာဗာ URL သည် HTTPS ဖြစ်ရပါမည်" }
-        return requestRaw(Constants.SERVER_JSON_URL, null).toString(Charsets.UTF_8)
+        val separator = if (Constants.SERVER_JSON_URL.contains('?')) '&' else '?'
+        val refreshUrl = "${Constants.SERVER_JSON_URL}${separator}a4_refresh=${System.currentTimeMillis()}"
+        return requestRaw(refreshUrl, null).toString(Charsets.UTF_8)
     }
 
     private fun request(url: String, token: String): JSONObject {

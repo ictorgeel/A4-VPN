@@ -97,8 +97,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         ServerRepository.Source.CACHE -> "သိမ်းထားသော ဆာဗာစာရင်းကို အသုံးပြုနေပါသည်။"
                         ServerRepository.Source.FALLBACK -> "မူလ ဆာဗာစာရင်းကို အသုံးပြုနေပါသည်။"
                     }
-                    if (previousSelectionId != null && servers.value.none { it.id == previousSelectionId }) {
+                    val selectionWasRemoved = previousSelectionId != null && servers.value.none { it.id == previousSelectionId }
+                    if (selectionWasRemoved) {
                         selected.value = null
+                        if (connected.value) {
+                            getApplication<Application>().startService(
+                                Intent(getApplication(), A4VpnService::class.java).setAction(Constants.ACTION_DISCONNECT),
+                            )
+                            connected.value = false
+                            connectionError.value = "ရွေးထားသော ဆာဗာကို စာရင်းမှ ဖယ်ရှားလိုက်ပါပြီ။ VPN ကို ဖြုတ်လိုက်ပါသည်။"
+                        }
                     } else if (previousSelectionId == null) {
                         selected.value = servers.value.firstOrNull()
                     }

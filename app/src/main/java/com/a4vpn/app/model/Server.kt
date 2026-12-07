@@ -59,7 +59,7 @@ data class Server(
                 .ifBlank { outbound.optString("tag") }
                 .ifBlank { outbound.optString("server", "ဆာဗာ ${index + 1}") }
             return Server(
-                id = source.optString("id").ifBlank { "server-$index-${displayName.hashCode()}" },
+                id = source.optString("id").ifBlank { "server-${displayName.hashCode()}-${outbound.optString("server")}:${outbound.optInt("server_port", 0)}" },
                 name = displayName,
                 category = source.optString("category", "ဆာဗာအားလုံး"),
                 plan = source.optString("plan", "အခမဲ့"),
