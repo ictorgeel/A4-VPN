@@ -72,7 +72,11 @@ class SingBoxManager(
             .put(JSONObject().put("type", "udp").put("tag", "cloudflare").put("server", "1.1.1.1"))
             .put(JSONObject().put("type", "udp").put("tag", "google").put("server", "8.8.8.8"))
         val dnsRules = JSONArray()
-            .put(JSONObject().put("ip_cidr", JSONArray().put("172.19.0.2/32")).put("action", "hijack-dns"))
+            .put(
+                JSONObject()
+                    .put("ip_cidr", JSONArray().put("172.19.0.2/32").put("fdfe:dcba:9876::2/128"))
+                    .put("action", "hijack-dns")
+            )
         return JSONObject()
             .put("log", JSONObject().put("level", "info"))
             // sing-box 1.14+ DNS server objects; no legacy string server entries.
@@ -85,12 +89,18 @@ class SingBoxManager(
                     JSONObject()
                         .put("type", "tun")
                         .put("interface_name", "a4-tun")
-                        .put("address", JSONArray().put("172.19.0.1/30"))
+                        // sing-box 1.14 uses the combined address field. Keep the
+                        // Android Builder addresses below in lockstep with it.
+                        .put("address", JSONArray().put("172.19.0.1/30").put("fdfe:dcba:9876::1/126"))
                         .put("mtu", Constants.DEFAULT_MTU)
                         .put("auto_route", true)
                         .put("strict_route", true)
+                        // Valid in 1.14.7. It is a no-op in newer versions, but
+                        // preserves symmetric UDP mapping semantics on this build.
+                        .put("endpoint_independent_nat", true)
+                        .put("stack", "system")
                         .put("dns_mode", "hijack")
-                        .put("dns_address", JSONArray().put("172.19.0.2"))
+                        .put("dns_address", JSONArray().put("172.19.0.2").put("fdfe:dcba:9876::2"))
                 )
             )
             .put(
@@ -150,11 +160,13 @@ private class PlatformBridge(
             .setSession("A4")
             .setMtu(Constants.DEFAULT_MTU)
             .addAddress("172.19.0.1", 30)
+            .addAddress("fdfe:dcba:9876::1", 126)
             .addRoute("0.0.0.0", 0)
+            .addRoute("::", 0)
             // This address is the sing-box TUN DNS endpoint. DNS packets are
             // hijacked by the route rule and resolved by dns.servers above.
             .addDnsServer("172.19.0.2")
-        runCatching { builder.addDisallowedApplication(vpn.packageName) }
+            .addDnsServer("fdfe:dcba:9876::2")
         val descriptor = builder.establish() ?: error("TUN ဖန်တီး၍ မရပါ")
         saved(descriptor)
         LogStore.add("Android VPN TUN establish အောင်မြင်ပါသည် — status bar VPN icon ရှိသင့်ပါသည်")
