@@ -8,21 +8,21 @@
       "enabled": true,
       "tls": {
         "server_name": "game.ooreedoo.click",
-        "fingerprint": "chrome",
         "utls": {
           "enabled": true,
           "fingerprint": "chrome"
-        }
+        },
+        "enabled": true
       },
       "transport": {
         "type": "ws",
         "path": "\/api",
         "headers": {
-          "Host": [
-            "game.ooreedoo.click"
-          ]
+          "Host": "game.ooreedoo.click"
         }
-      }
+      },
+      "protocol": "VLESS",
+      "type": "vless"
     },
     {
       "protocol": "Shadowsocks",
