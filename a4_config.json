@@ -23,6 +23,26 @@
           ]
         }
       }
+    },
+    {
+      "tag": "Amod",
+      "server": "de1.0a0.uk",
+      "server_port": 443,
+      "uuid": "4b1f802a-1004-4ab1-8f8a-a44c0cb70f87",
+      "flow": "xtls-rprx-vision",
+      "enabled": true,
+      "security": "reality",
+      "tls": {
+        "server_name": "www.apple.com",
+        "fingerprint": "chrome",
+        "utls": {
+          "enabled": true,
+          "fingerprint": "chrome"
+        }
+      },
+      "transport": {
+        "type": "tcp"
+      }
     }
   ]
 }
