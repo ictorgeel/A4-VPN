@@ -14,12 +14,14 @@ data class Server(
     val outbound: JSONObject,
     val enabled: Boolean = true,
 ) {
+    private val uuidPattern = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+
     val connectable: Boolean
         get() {
             if (outbound.optString("type").isBlank() || outbound.optString("server").isBlank()) return false
             if (outbound.optInt("server_port", 0) !in 1..65535) return false
             return when (outbound.optString("type")) {
-                "vless", "vmess" -> outbound.optString("uuid").isNotBlank()
+                "vless", "vmess" -> uuidPattern.matches(outbound.optString("uuid"))
                 "shadowsocks" -> outbound.optString("method").isNotBlank() && outbound.optString("password").isNotBlank()
                 "hysteria2" -> outbound.optString("password").isNotBlank()
                 "ssh" -> outbound.optString("user").isNotBlank() && (outbound.optString("password").isNotBlank() || outbound.optString("private_key").isNotBlank() || outbound.optString("private_key_path").isNotBlank())
