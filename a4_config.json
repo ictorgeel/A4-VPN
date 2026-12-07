@@ -23,6 +23,17 @@
           ]
         }
       }
+    },
+    {
+      "protocol": "Shadowsocks",
+      "type": "shadowsocks",
+      "tag": "ဂီမ်းအတွက်",
+      "server": "31.70.197.203",
+      "server_port": 2576,
+      "enabled": true,
+      "method": "chacha20-ietf-poly1305",
+      "cipher": "chacha20-ietf-poly1305",
+      "password": "fe67c9fd4de54652a2534ffaa22fd5c3"
     }
   ]
 }
