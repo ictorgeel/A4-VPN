@@ -41,7 +41,13 @@
         }
       },
       "transport": {
-        "type": "tcp"
+        "type": "tcp",
+        "path": "\/",
+        "headers": {
+          "Host": [
+            "www.google.com"
+          ]
+        }
       }
     }
   ]
