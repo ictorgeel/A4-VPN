@@ -160,10 +160,9 @@ class SingBoxManager(
             .put(
                 "route",
                 JSONObject()
-                    // Android's protected TUN path is the source of truth; avoid a missing
-                    // interface-monitor race while allowing libbox to protect its own sockets.
-                    .put("auto_detect_interface", true)
-                    .put("override_android_vpn", true)
+                    // Android VpnService owns the default routes. Outbound engine sockets are
+                    // protected below, so do not ask desktop-only interface auto-detection to
+                    // select an upstream NIC on Android.
                     .put(
                         "default_domain_resolver",
                         JSONObject().put("server", "direct-cloudflare").put("strategy", "prefer_ipv4"),
