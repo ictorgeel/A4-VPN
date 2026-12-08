@@ -89,7 +89,7 @@ data class Server(
                         putString(outbound, "security", firstString(original, source, "security", "cipher"))
                         putIntIfPresent(outbound, "alter_id", firstString(original, source, "alter_id", "alterId"))
                     }
-                    putString(outbound, "network", firstString(original, source, "network").ifBlank { "tcp" }.takeIf { it == "tcp" || it == "udp" }.orEmpty())
+                    putString(outbound, "network", firstString(original, source, "network").takeIf { it == "tcp" || it == "udp" }.orEmpty())
                     putString(outbound, "packet_encoding", firstString(original, source, "packet_encoding"))
                     copyObjectIfPresent(outbound, "multiplex", original, source)
                     normalizeTls(outbound, original, source)
