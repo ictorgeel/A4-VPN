@@ -56,6 +56,16 @@
           "Host": "game.ooreedoo.click"
         }
       }
+    },
+    {
+      "protocol": "SSH",
+      "type": "ssh",
+      "tag": "မြန်မာ",
+      "server": "100.1234..885",
+      "server_port": 443,
+      "enabled": true,
+      "user": "amod",
+      "username": "amod"
     }
   ]
 }
