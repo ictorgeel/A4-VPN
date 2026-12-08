@@ -1,9 +1,17 @@
 package com.a4vpn.app.vpn
 
 import android.content.Context
+import android.net.ConnectivityManager
 import android.net.IpPrefix
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.VpnService
+import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
 import android.os.ParcelFileDescriptor
+import android.system.OsConstants
 import com.a4vpn.app.A4Application
 import com.a4vpn.app.Constants
 import io.nekohasekai.libbox.BridgeOptions
@@ -12,6 +20,8 @@ import io.nekohasekai.libbox.CommandServerHandler
 import io.nekohasekai.libbox.ConnectionOwner
 import io.nekohasekai.libbox.InterfaceUpdateListener
 import io.nekohasekai.libbox.Libbox
+import io.nekohasekai.libbox.NetworkInterface as LibboxNetworkInterface
+import io.nekohasekai.libbox.NetworkInterfaceIterator
 import io.nekohasekai.libbox.NeighborUpdateListener
 import io.nekohasekai.libbox.Notification
 import io.nekohasekai.libbox.OverrideOptions
@@ -23,6 +33,7 @@ import io.nekohasekai.libbox.TunOptions
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.InetAddress
+import java.net.NetworkInterface as AndroidNetworkInterface
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.CountDownLatch
@@ -160,9 +171,9 @@ class SingBoxManager(
             .put(
                 "route",
                 JSONObject()
-                    // Android VpnService owns the default routes. Outbound engine sockets are
-                    // protected below, so do not ask desktop-only interface auto-detection to
-                    // select an upstream NIC on Android.
+                    // Supply Android physical interface state so sing-box invokes
+                    // autoDetectInterfaceControl(), which protects upstream sockets from TUN loops.
+                    .put("auto_detect_interface", true)
                     .put(
                         "default_domain_resolver",
                         JSONObject().put("server", "direct-cloudflare").put("strategy", "prefer_ipv4"),
@@ -206,6 +217,15 @@ private class PlatformBridge(
 ) : PlatformInterface {
     private val tunEstablished = CountDownLatch(1)
     private val protectedSocketCount = AtomicInteger(0)
+    private val connectivity = vpn.getSystemService(ConnectivityManager::class.java)
+    private val networkRequest = NetworkRequest.Builder()
+        .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)
+        .build()
+    @Volatile private var callbackThread: HandlerThread? = null
+    @Volatile private var interfaceListener: InterfaceUpdateListener? = null
+    @Volatile private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    @Volatile private var selectedNetwork: Network? = null
 
     override fun openTun(options: TunOptions): Int {
         LogStore.add(
@@ -295,15 +315,145 @@ private class PlatformBridge(
     override fun readSystemSSHHostKey() = ""
     override fun checkPlatformShell() = error("မပံ့ပိုးပါ")
     override fun localDNSTransport() = null
-    override fun startDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {}
-    override fun closeDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {}
+
+    override fun startDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {
+        interfaceListener = listener
+        if (networkCallback != null) return
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                selectedNetwork = network
+                publishDefaultInterface(network)
+            }
+            override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+                if (selectedNetwork == network) publishDefaultInterface(network)
+            }
+            override fun onLinkPropertiesChanged(network: Network, linkProperties: android.net.LinkProperties) {
+                if (selectedNetwork == network) publishDefaultInterface(network)
+            }
+            override fun onLost(network: Network) {
+                if (selectedNetwork == network) {
+                    selectedNetwork = null
+                    publishDefaultInterface(null)
+                }
+            }
+        }
+        networkCallback = callback
+        try {
+            when {
+                Build.VERSION.SDK_INT >= 31 -> connectivity.registerBestMatchingNetworkCallback(networkRequest, callback, callbackHandler())
+                Build.VERSION.SDK_INT >= 28 -> connectivity.requestNetwork(networkRequest, callback, callbackHandler())
+                Build.VERSION.SDK_INT >= 26 -> connectivity.registerDefaultNetworkCallback(callback, callbackHandler())
+                else -> connectivity.registerDefaultNetworkCallback(callback)
+            }
+            LogStore.add("Android physical upstream network monitor эхэллээ")
+        } catch (error: Throwable) {
+            networkCallback = null
+            interfaceListener = null
+            stopCallbackThread()
+            throw error
+        }
+    }
+
+    override fun closeDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {
+        if (interfaceListener !== listener) return
+        networkCallback?.let { callback -> runCatching { connectivity.unregisterNetworkCallback(callback) } }
+        networkCallback = null
+        interfaceListener = null
+        selectedNetwork = null
+        stopCallbackThread()
+    }
     override fun startNeighborMonitor(listener: NeighborUpdateListener?) {}
     override fun closeNeighborMonitor(listener: NeighborUpdateListener?) {}
-    override fun getInterfaces() = error("မပံ့ပိုးပါ")
+
+    override fun getInterfaces(): NetworkInterfaceIterator {
+        val systemInterfaces = runCatching { AndroidNetworkInterface.getNetworkInterfaces()?.toList().orEmpty() }
+            .getOrElse { emptyList() }
+        val result = mutableListOf<LibboxNetworkInterface>()
+        for (network in connectivity.allNetworks) {
+            val properties = connectivity.getLinkProperties(network) ?: continue
+            val capabilities = connectivity.getNetworkCapabilities(network) ?: continue
+            if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) continue
+            if (!capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) continue
+            val name = properties.interfaceName?.takeIf { it.isNotBlank() } ?: continue
+            val systemInterface = systemInterfaces.firstOrNull { it.name == name } ?: continue
+            val item = LibboxNetworkInterface()
+            item.setName(name)
+            item.setIndex(systemInterface.index)
+            item.setMTU(runCatching { systemInterface.mtu }.getOrDefault(0))
+            item.setAddresses(StringListIterator(systemInterface.interfaceAddresses.mapNotNull { it.asPrefix() }))
+            item.setDNSServer(StringListIterator(properties.dnsServers.mapNotNull { it.hostAddress }))
+            item.setGateway(
+                StringListIterator(
+                    properties.routes
+                        .filter { it.destination.prefixLength == 0 }
+                        .mapNotNull { route -> route.gateway?.takeUnless { it.isAnyLocalAddress }?.hostAddress },
+                ),
+            )
+            item.setType(
+                when {
+                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> Libbox.InterfaceTypeWIFI
+                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> Libbox.InterfaceTypeCellular
+                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> Libbox.InterfaceTypeEthernet
+                    else -> Libbox.InterfaceTypeOther
+                },
+            )
+            var interfaceFlags = OsConstants.IFF_UP or OsConstants.IFF_RUNNING
+            if (systemInterface.isLoopback) interfaceFlags = interfaceFlags or OsConstants.IFF_LOOPBACK
+            if (systemInterface.isPointToPoint) interfaceFlags = interfaceFlags or OsConstants.IFF_POINTOPOINT
+            if (systemInterface.supportsMulticast()) interfaceFlags = interfaceFlags or OsConstants.IFF_MULTICAST
+            item.setFlags(interfaceFlags)
+            item.setMetered(!capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED))
+            result.add(item)
+        }
+        LogStore.add("Android интернет interface ${result.size} ш-ийг sing-box-д өглөө")
+        return object : NetworkInterfaceIterator {
+            private val iterator = result.iterator()
+            override fun hasNext(): Boolean = iterator.hasNext()
+            override fun next(): LibboxNetworkInterface = iterator.next()
+        }
+    }
+
+    private fun publishDefaultInterface(network: Network?) {
+        val listener = interfaceListener ?: return
+        val properties = network?.let(connectivity::getLinkProperties)
+        val name = properties?.interfaceName.orEmpty()
+        val index = name.takeIf { it.isNotBlank() }
+            ?.let { interfaceName -> runCatching { AndroidNetworkInterface.getByName(interfaceName)?.index ?: -1 }.getOrDefault(-1) }
+            ?: -1
+        listener.updateDefaultInterface(name, index, false, false)
+        LogStore.add(if (index >= 0) "Android upstream interface: $name ($index)" else "Android upstream interface хараахан бэлэн биш байна")
+    }
+
+    @Synchronized
+    private fun callbackHandler(): Handler {
+        val thread = callbackThread?.takeIf { it.isAlive }
+            ?: HandlerThread("A4-default-network").apply { start() }.also { callbackThread = it }
+        return Handler(thread.looper)
+    }
+
+    @Synchronized
+    private fun stopCallbackThread() {
+        val thread = callbackThread
+        callbackThread = null
+        thread?.quitSafely()
+    }
+
     override fun findConnectionOwner(a: Int, b: String, c: Int, d: String, e: Int) = ConnectionOwner()
     override fun createBridge(options: BridgeOptions?) = error("မပံ့ပိုးပါ")
     override fun lookupUser(user: String?) = PlatformUser()
     override fun openShellSession(user: PlatformUser?, command: String?, environment: StringIterator?, workingDirectory: String?, uid: Int, columns: Int) = error("မပံ့ပိုးပါ")
     override fun sendNotification(notification: Notification) {}
     override fun cancelNotification(id: String, notificationType: Int) {}
+}
+
+private class StringListIterator(private val values: List<String>) : StringIterator {
+    private var position = 0
+    override fun hasNext(): Boolean = position < values.size
+    override fun len(): Int = 0
+    override fun next(): String = values[position++]
+}
+
+private fun android.net.InterfaceAddress.asPrefix(): String? {
+    val host = address?.hostAddress?.substringBefore('%') ?: return null
+    return "$host/$networkPrefixLength"
 }
