@@ -454,7 +454,7 @@ private class StringListIterator(private val values: List<String>) : StringItera
     override fun next(): String = values[position++]
 }
 
-private fun android.net.InterfaceAddress.asPrefix(): String? {
+private fun InterfaceAddress.asPrefix(): String? {
     val host = address?.hostAddress?.substringBefore('%') ?: return null
     return "$host/$networkPrefixLength"
 }
