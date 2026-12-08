@@ -56,16 +56,6 @@
           "Host": "game.ooreedoo.click"
         }
       }
-    },
-    {
-      "protocol": "SSH",
-      "type": "ssh",
-      "tag": "ssl.meowbr1.site",
-      "server": "ssl.meowbr1.site",
-      "server_port": 443,
-      "enabled": true,
-      "user": "Meow7303",
-      "username": "Meow7303"
     }
   ]
 }
