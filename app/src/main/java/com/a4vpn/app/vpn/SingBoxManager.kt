@@ -32,6 +32,7 @@ import io.nekohasekai.libbox.StringIterator
 import io.nekohasekai.libbox.TunOptions
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.InterfaceAddress
 import java.net.InetAddress
 import java.net.NetworkInterface as AndroidNetworkInterface
 import java.util.concurrent.atomic.AtomicBoolean
