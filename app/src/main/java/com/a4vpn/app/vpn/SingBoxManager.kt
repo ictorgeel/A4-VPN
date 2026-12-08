@@ -149,9 +149,15 @@ class SingBoxManager(
                         .put("mtu", Constants.DEFAULT_MTU)
                         .put("auto_route", true)
                         .put("strict_route", true)
-                        // Valid in 1.14.7. It is a no-op in newer versions, but
-                        // preserves symmetric UDP mapping semantics on this build.
-                        .put("endpoint_independent_nat", true)
+                        // Explicit sing-box 1.14 UDP NAT fields. The legacy
+                        // endpoint_independent_nat option stopped having an
+                        // effect after 1.11. Keep mappings open for QUIC and
+                        // mobile messaging flows instead of relying on the
+                        // platform-dependent defaults.
+                        .put("udp_timeout", "5m")
+                        .put("udp_mapping", "endpoint_independent")
+                        .put("udp_filtering", "endpoint_independent")
+                        .put("udp_nat_max", 16384)
                         // Android's VpnService already owns a kernel TUN file
                         // descriptor. Use sing-box's system L3-to-L4 stack so
                         // packets read from that descriptor are handed to the
@@ -175,6 +181,9 @@ class SingBoxManager(
                     // Supply Android physical interface state so sing-box invokes
                     // autoDetectInterfaceControl(), which protects upstream sockets from TUN loops.
                     .put("auto_detect_interface", true)
+                    // Android-specific: allow the platform VPN network to be
+                    // recognized as the upstream while auto detection is active.
+                    .put("override_android_vpn", true)
                     .put(
                         "default_domain_resolver",
                         JSONObject().put("server", "direct-cloudflare").put("strategy", "prefer_ipv4"),
