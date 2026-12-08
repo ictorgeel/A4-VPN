@@ -45,11 +45,20 @@ class ServerRepository(context: Context) {
 
     private fun fetchRemote(): String {
         val token = prefs.getString(Constants.GITHUB_API_TOKEN_PREF, "").orEmpty().ifBlank { Constants.GITHUB_API_TOKEN }
-        val api = runCatching { fetchContentsApi(token) }
-        if (api.isSuccess) return api.getOrThrow()
-        return runCatching { fetchRaw() }.getOrElse { rawError ->
-            throw IOException("GitHub Contents API နှင့် raw URL နှစ်ခုလုံး မအောင်မြင်ပါ: ${rawError.message}")
+        val apiError = try {
+            return fetchContentsApi(token)
+        } catch (error: Exception) {
+            error
         }
+        val rawError = try {
+            return fetchRaw()
+        } catch (error: Exception) {
+            error
+        }
+        val tokenHint = if (token.isBlank() && apiError.message?.contains("HTTP 404") == true) {
+            " Repository သည် private ဖြစ်ပါက ဆက်တင်များတွင် GitHub token ထည့်ပါ။"
+        } else ""
+        throw IOException("GitHub Contents API နှင့် raw URL နှစ်ခုလုံး မအောင်မြင်ပါ: API=${apiError.message}; raw=${rawError.message}.$tokenHint")
     }
 
     private fun fetchContentsApi(token: String): String {
@@ -87,7 +96,12 @@ class ServerRepository(context: Context) {
             }
             connection.connect()
             val code = connection.responseCode
-            require(code in 200..299) { "HTTP $code" }
+            if (code !in 200..299) {
+                val errorText = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                val githubMessage = runCatching { JSONObject(errorText).optString("message") }.getOrNull().orEmpty()
+                val detail = githubMessage.takeIf { it.isNotBlank() } ?: errorText.trim().take(160)
+                throw IOException("HTTP $code${detail.takeIf { it.isNotBlank() }?.let { ": $it"} ?: ""}")
+            }
             val declaredLength = connection.contentLengthLong
             require(declaredLength <= Constants.SERVER_MAX_BYTES || declaredLength < 0) { "ဆာဗာစာရင်း အရွယ်အစားကြီးလွန်းပါသည်" }
             BufferedInputStream(connection.inputStream).use { input ->

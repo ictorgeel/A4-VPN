@@ -35,6 +35,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val catalogMessage = MutableStateFlow<String?>(null)
     val catalogSource = MutableStateFlow(ServerRepository.Source.FALLBACK)
     val catalogFetchedAt = MutableStateFlow(0L)
+    val githubToken = MutableStateFlow(preferences.getString(Constants.GITHUB_API_TOKEN_PREF, "").orEmpty())
 
     private var startedAt = 0L
     private val vpnStateReceiver = object : BroadcastReceiver() {
@@ -152,6 +153,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setDarkTheme(enabled: Boolean) {
         darkTheme.value = enabled
         preferences.edit().putBoolean(Constants.DARK_THEME, enabled).apply()
+    }
+
+    fun setGithubToken(token: String) {
+        val cleaned = token.trim()
+        githubToken.value = cleaned
+        preferences.edit().putString(Constants.GITHUB_API_TOKEN_PREF, cleaned).apply()
     }
 
     override fun onCleared() {

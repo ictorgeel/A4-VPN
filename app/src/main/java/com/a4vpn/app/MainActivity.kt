@@ -86,6 +86,8 @@ fun A4App(vm: MainViewModel, onConnect: () -> Unit) {
             AppPage.SETTINGS -> SettingsScreen(
                 darkTheme = vm.darkTheme.collectAsState().value,
                 onThemeChanged = vm::setDarkTheme,
+                githubToken = vm.githubToken.collectAsState().value,
+                onGithubTokenChanged = vm::setGithubToken,
                 modifier = Modifier.padding(padding),
             )
             AppPage.LOGS -> LogScreen(vm.logs) { page = AppPage.HOME }
