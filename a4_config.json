@@ -30,22 +30,6 @@
       "type": "hysteria2",
       "tag": "ထိုင်း",
       "server": "hy1.itimaek.online",
-      "server_port": 443,
-      "enabled": true,
-      "password": "itim",
-      "obfs": {
-        "type": "salamander"
-      },
-      "tls": {
-        "server_name": "hy1.itimaek.online",
-        "enabled": true
-      }
-    },
-    {
-      "protocol": "Hysteria",
-      "type": "hysteria2",
-      "tag": "ထိုင်း",
-      "server": "hy1.itimaek.online",
       "enabled": true,
       "obfs": {
         "type": "salamander"
