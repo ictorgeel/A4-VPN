@@ -23,7 +23,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,12 +42,9 @@ private const val TELEGRAM_USERNAME = "thantzin2002A"
 fun SettingsScreen(
     darkTheme: Boolean,
     onThemeChanged: (Boolean) -> Unit,
-    githubToken: String,
-    onGithubTokenChanged: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    var tokenText by remember(githubToken) { mutableStateOf(githubToken) }
     val deviceId = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
         ?.takeIf { it.isNotBlank() } ?: "မရရှိနိုင်ပါ"
 
@@ -90,30 +86,6 @@ fun SettingsScreen(
                     Text(if (darkTheme) "Dark mode" else "Light mode", style = MaterialTheme.typography.bodyMedium)
                 }
                 Switch(checked = darkTheme, onCheckedChange = onThemeChanged)
-            }
-        }
-
-        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("GitHub ဆာဗာစာရင်း", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "Repository သည် private ဖြစ်ပါက Contents: read ခွင့်ရှိသော GitHub token ထည့်ပါ။ Token ကို ဤဖုန်း၏ app storage ထဲတွင်သာ သိမ်းထားပါသည်။",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                OutlinedTextField(
-                    value = tokenText,
-                    onValueChange = { tokenText = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("GitHub token") },
-                )
-                Button(
-                    onClick = {
-                        onGithubTokenChanged(tokenText)
-                        Toast.makeText(context, "GitHub token ကို သိမ်းပြီးပါပြီ။ Refresh ပြန်လုပ်ပါ။", Toast.LENGTH_SHORT).show()
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text("Token သိမ်းရန်") }
             }
         }
 

@@ -188,7 +188,21 @@ class SingBoxManager(
                         "default_domain_resolver",
                         JSONObject().put("server", "direct-cloudflare").put("strategy", "prefer_ipv4"),
                     )
-                    .put("rules", dnsRules)
+                    // Reject QUIC so Chrome and similar clients fall back to TCP/TLS.
+                    // This only matches UDP destination port 443; other UDP traffic
+                    // and all TCP traffic still use the active proxy outbound.
+                    .put(
+                        "rules",
+                        JSONArray()
+                            .put(
+                                JSONObject()
+                                    .put("network", JSONArray().put("udp"))
+                                    .put("port", JSONArray().put(443))
+                                    .put("action", "reject")
+                                    .put("method", "default"),
+                            )
+                            .put(dnsRules.getJSONObject(0)),
+                    )
                     .put("final", proxyTag)
             )
             .toString()
