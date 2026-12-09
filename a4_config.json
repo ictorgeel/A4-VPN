@@ -31,7 +31,7 @@
       "tag": "ဂျာမနီ။",
       "server": "31.70.197.203",
       "server_port": 8080,
-      "enabled": true,
+      "enabled": false,
       "uuid": "990fd378-4803-469f-896b-6a9800c7c152",
       "encryption": "none",
       "transport": {
