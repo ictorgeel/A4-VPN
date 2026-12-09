@@ -13,11 +13,13 @@ data class Server(
     val protocol: String,
     val outbound: JSONObject,
     val enabled: Boolean = true,
+    val validationError: String? = null,
 ) {
     private val uuidPattern = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
     val connectable: Boolean
         get() {
+            if (validationError != null) return false
             if (outbound.optString("type").isBlank() || outbound.optString("server").isBlank()) return false
             if (outbound.optInt("server_port", 0) !in 1..65535) return false
             return when (outbound.optString("type")) {
@@ -53,6 +55,10 @@ data class Server(
 
         fun fromJson(source: JSONObject, index: Int = 0): Server {
             val outbound = normalizeOutbound(source)
+            val transportType = (source.optJSONObject("outbound") ?: source).optJSONObject("transport")?.optString("type").orEmpty().lowercase()
+            val validationError = if (transportType == "xhttp") {
+                "Xray xhttp transport ကို libbox/sing-box 1.14.7 မပံ့ပိုးပါ။ HTTPUpgrade သို့မဟုတ် WebSocket ကို အသုံးပြုပါ။"
+            } else null
             val protocolValue = source.optString("protocol").ifBlank { source.optString("type", outbound.optString("type", "vless")) }
             val protocol = protocolLabel(protocolValue)
             val displayName = source.optString("name")
@@ -68,6 +74,7 @@ data class Server(
                 protocol = protocol,
                 outbound = outbound,
                 enabled = !source.has("enabled") || source.optBoolean("enabled", true),
+                validationError = validationError,
             )
         }
 
@@ -98,6 +105,10 @@ data class Server(
                 "hysteria2" -> {
                     putString(outbound, "password", firstString(original, source, "password"))
                     putString(outbound, "network", firstString(original, source, "network").takeIf { it == "tcp" || it == "udp" }.orEmpty())
+                    copyStringArrayIfPresent(outbound, "server_ports", original, source)
+                    if (outbound.has("server_ports")) outbound.remove("server_port")
+                    putString(outbound, "hop_interval", firstString(original, source, "hop_interval"))
+                    putString(outbound, "hop_interval_max", firstString(original, source, "hop_interval_max"))
                     putIntIfPresent(outbound, "up_mbps", firstString(original, source, "up_mbps"))
                     putIntIfPresent(outbound, "down_mbps", firstString(original, source, "down_mbps"))
                     copyObjectIfPresent(outbound, "obfs", original, source)
@@ -163,12 +174,24 @@ data class Server(
             if (value is JSONObject || value is JSONArray || value is Boolean) target.put(key, value)
         }
 
+        private fun copyStringArrayIfPresent(target: JSONObject, key: String, original: JSONObject, source: JSONObject) {
+            val value = original.opt(key).takeUnless { it == JSONObject.NULL } ?: source.opt(key).takeUnless { it == JSONObject.NULL }
+            when (value) {
+                is JSONArray -> target.put(key, value)
+                is String -> {
+                    val array = JSONArray()
+                    value.split(',').map(String::trim).filter(String::isNotBlank).forEach(array::put)
+                    if (array.length() > 0) target.put(key, array)
+                }
+            }
+        }
+
         private fun normalizeTls(outbound: JSONObject, original: JSONObject, source: JSONObject) {
             val value = original.opt("tls").takeUnless { it == JSONObject.NULL } ?: source.opt("tls").takeUnless { it == JSONObject.NULL }
             val enabled = when (value) {
                 is Boolean -> value
                 is JSONObject -> value.optBoolean("enabled", true)
-                else -> firstString(original, source, "server_name", "sni", "fingerprint", "reality_public_key").isNotBlank()
+                else -> firstString(original, source, "server_name", "sni", "fingerprint", "reality_public_key", "pinSHA256", "certificate_public_key_sha256").isNotBlank()
             }
             if (!enabled) return
             val input = value as? JSONObject
@@ -176,8 +199,19 @@ data class Server(
             putString(tls, "server_name", firstString(input ?: JSONObject(), original, "server_name", "sni").ifBlank { firstString(source, source, "server_name", "sni") })
             putBooleanIfPresent(tls, "insecure", input ?: JSONObject(), original, source)
             putBooleanIfPresent(tls, "disable_sni", input ?: JSONObject(), original, source)
+            copyStringArrayIfPresent(tls, "alpn", input ?: JSONObject(), source)
+            copyStringArrayIfPresent(tls, "certificate_public_key_sha256", input ?: JSONObject(), source)
+            if (!tls.has("certificate_public_key_sha256")) {
+                val pin = firstString(input ?: JSONObject(), original, "pinSHA256", "pin_sha256").ifBlank { firstString(source, source, "pinSHA256", "pin_sha256") }
+                if (pin.isNotBlank()) tls.put("certificate_public_key_sha256", JSONArray().put(pin))
+            }
+            putString(tls, "certificate", firstString(input ?: JSONObject(), original, "certificate", "peer_certificate"))
+            putBooleanIfPresent(tls, "fragment", input ?: JSONObject(), original, source)
+            putString(tls, "spoof", firstString(input ?: JSONObject(), original, "spoof", "sni_spoofing"))
+            putString(tls, "spoof_method", firstString(input ?: JSONObject(), original, "spoof_method"))
             copyObjectIfPresent(tls, "utls", input ?: JSONObject(), source)
             copyObjectIfPresent(tls, "reality", input ?: JSONObject(), source)
+            copyObjectIfPresent(tls, "ech", input ?: JSONObject(), source)
             if (!tls.has("reality")) {
                 val publicKey = firstString(original, source, "reality_public_key", "public_key")
                 val shortId = firstString(original, source, "reality_short_id", "short_id")

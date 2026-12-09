@@ -170,10 +170,11 @@ private fun ServerEditor(initial: ServerDraft, onCancel: () -> Unit, onSave: (Se
                 "VLESS", "Xray" -> {
                     Field("UUID", form.uuid) { form = form.copy(uuid = it) }
                     Field("Flow (optional)", form.flow) { form = form.copy(flow = it) }
+                    Field("Encryption (metadata)", form.encryption) { form = form.copy(encryption = it) }
                     Field("Xray security (optional)", form.security) { form = form.copy(security = it) }
-                    Field("Transport / network", form.network) { form = form.copy(network = it) }
-                    Field("Transport path", form.path) { form = form.copy(path = it) }
-                    Field("Transport Host / SNI", form.host) { form = form.copy(host = it) }
+                    Field("Network (ws/tcp/grpc/httpupgrade/xhttp)", form.network) { form = form.copy(network = it) }
+                    Field("WebSocket / transport path", form.path) { form = form.copy(path = it) }
+                    Field("WebSocket host", form.host) { form = form.copy(host = it) }
                 }
                 "VMess" -> {
                     Field("UUID", form.uuid) { form = form.copy(uuid = it) }
@@ -187,12 +188,22 @@ private fun ServerEditor(initial: ServerDraft, onCancel: () -> Unit, onSave: (Se
                     Field("Password", form.password) { form = form.copy(password = it) }
                     Field("Obfs type (optional)", form.obfs) { form = form.copy(obfs = it) }
                     Field("Obfs password (optional)", form.obfsPassword) { form = form.copy(obfsPassword = it) }
+                    Field("Port hopping (e.g. 40000-50000)", form.serverPorts) { form = form.copy(serverPorts = it) }
+                    Field("Port hopping interval", form.hopInterval) { form = form.copy(hopInterval = it) }
+                    Field("Bandwidth down (Mbps)", form.downMbps) { form = form.copy(downMbps = it) }
+                    Field("Bandwidth up (Mbps)", form.upMbps) { form = form.copy(upMbps = it) }
+                    Field("pinSHA256 (comma-separated)", form.pinSha256) { form = form.copy(certificateFingerprint = it, pinSha256 = it) }
                 }
                 "Shadowsocks" -> {
-                    Field("Method", form.method) { form = form.copy(method = it) }
+                    Field("Method / security", form.method) { form = form.copy(method = it) }
                     Field("Password", form.password) { form = form.copy(password = it) }
+                    Field("Network (tcp/udp)", form.network) { form = form.copy(network = it) }
                     Field("Plugin (optional)", form.plugin) { form = form.copy(plugin = it) }
                     Field("Plugin options (optional)", form.pluginOptions) { form = form.copy(pluginOptions = it) }
+                    Field("Head type", form.headType) { form = form.copy(headType = it) }
+                    Field("HTTP host", form.httpHost) { form = form.copy(httpHost = it) }
+                    Field("Path", form.path) { form = form.copy(path = it) }
+                    Field("FinalMaskObject (raw JSON)", form.finalMaskJson) { form = form.copy(finalMaskJson = it) }
                 }
                 "SSH" -> {
                     Field("Username", form.username) { form = form.copy(username = it) }
@@ -210,6 +221,14 @@ private fun ServerEditor(initial: ServerDraft, onCancel: () -> Unit, onSave: (Se
                 Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(form.tls, { form = form.copy(tls = it) }); Text("TLS enabled") }
                 Field("TLS server_name / SNI", form.serverName) { form = form.copy(serverName = it) }
                 Field("TLS uTLS fingerprint (optional)", form.fingerprint) { form = form.copy(fingerprint = it) }
+                Field("ALPN (comma-separated)", form.alpn) { form = form.copy(alpn = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(form.allowInsecure, { form = form.copy(allowInsecure = it) }); Text("allowInsecure") }
+                Field("ECH config list (comma-separated)", form.echConfigList) { form = form.copy(echConfigList = it) }
+                Field("Peer certificate (PEM)", form.peerCertificate) { form = form.copy(peerCertificate = it) }
+                Field("Certificate public-key SHA256", form.certificateFingerprint) { form = form.copy(certificateFingerprint = it, pinSha256 = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(form.fragment, { form = form.copy(fragment = it) }); Text("Fragment") }
+                Field("SNI Spoofing value (experimental)", form.sniSpoofing) { form = form.copy(sniSpoofing = it) }
+                Field("SNI Spoofing method", form.spoofMethod) { form = form.copy(spoofMethod = it) }
             }
             Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(form.enabled, { form = form.copy(enabled = it) }); Text("Enabled / အသုံးပြုမည်") }
             Button(onClick = { onSave(form) }, modifier = Modifier.fillMaxWidth()) { Text("Save server") }

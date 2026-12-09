@@ -17,11 +17,20 @@ data class ServerDraft(
     val port: String = "443",
     val uuid: String = "",
     val flow: String = "",
+    val encryption: String = "none",
     val enabled: Boolean = true,
     val tls: Boolean = true,
     val serverName: String = "",
     val security: String = "",
     val fingerprint: String = "",
+    val alpn: String = "",
+    val allowInsecure: Boolean = false,
+    val echConfigList: String = "",
+    val peerCertificate: String = "",
+    val certificateFingerprint: String = "",
+    val fragment: Boolean = false,
+    val sniSpoofing: String = "",
+    val spoofMethod: String = "",
     val network: String = "tcp",
     val path: String = "",
     val host: String = "",
@@ -34,6 +43,14 @@ data class ServerDraft(
     val pluginOptions: String = "",
     val obfs: String = "",
     val obfsPassword: String = "",
+    val serverPorts: String = "",
+    val hopInterval: String = "",
+    val downMbps: String = "",
+    val upMbps: String = "",
+    val pinSha256: String = "",
+    val headType: String = "",
+    val httpHost: String = "",
+    val finalMaskJson: String = "",
     val nameserver: String = "",
     val publicKey: String = "",
     val tunnelHost: String = "",
@@ -52,6 +69,8 @@ data class ServerDraft(
             else -> "VLESS"
         }
 
+        private fun JSONArray.csv(): String = (0 until length()).joinToString(",") { optString(it) }
+
         fun fromJson(item: JSONObject): ServerDraft {
             val o = item.optJSONObject("outbound") ?: item
             val tlsValue = o.opt("tls")
@@ -69,6 +88,7 @@ data class ServerDraft(
                 port = o.optString("server_port", o.optString("port", item.optString("port", "443"))),
                 uuid = o.optString("uuid"),
                 flow = o.optString("flow"),
+                encryption = o.optString("encryption", item.optString("encryption", "none")),
                 enabled = if (item.has("enabled")) item.optBoolean("enabled", true) else true,
                 // Preserve the catalog when TLS is absent. New drafts still use
                 // ServerDraft.tls=true, but loading an existing plain WebSocket
@@ -81,6 +101,18 @@ data class ServerDraft(
                 serverName = tlsObject?.optString("server_name") ?: o.optString("server_name", item.optString("server_name")),
                 security = o.optString("security", o.optString("xray_security")),
                 fingerprint = utls?.optString("fingerprint") ?: tlsObject?.optString("fingerprint") ?: o.optString("fingerprint"),
+                alpn = tlsObject?.optJSONArray("alpn")?.csv() ?: tlsObject?.optString("alpn").orEmpty(),
+                allowInsecure = tlsObject?.optBoolean("insecure", false) ?: o.optBoolean("allowInsecure", item.optBoolean("allowInsecure", false)),
+                echConfigList = tlsObject?.optJSONObject("ech")?.optJSONArray("config")?.csv()
+                    ?: tlsObject?.optJSONObject("ech")?.optString("config")
+                    ?: o.optString("EchConfigList", item.optString("EchConfigList")),
+                peerCertificate = tlsObject?.optString("certificate").orEmpty().ifBlank { o.optString("peerCertificate", item.optString("peerCertificate")) },
+                certificateFingerprint = tlsObject?.optJSONArray("certificate_public_key_sha256")?.csv()
+                    ?: tlsObject?.optString("certificate_public_key_sha256")
+                    ?: o.optString("certificateFingerprint", item.optString("certificateFingerprint")),
+                fragment = tlsObject?.optBoolean("fragment", false) ?: o.optBoolean("Fragment", item.optBoolean("Fragment", false)),
+                sniSpoofing = tlsObject?.optString("spoof").orEmpty().ifBlank { o.optString("SniSpoofing", item.optString("SniSpoofing")) },
+                spoofMethod = tlsObject?.optString("spoof_method").orEmpty().ifBlank { o.optString("SniSpoofingMethod", item.optString("SniSpoofingMethod")) },
                 network = transport?.optString("type", o.optString("network", item.optString("network", "tcp"))) ?: o.optString("network", "tcp"),
                 path = transport?.optString("path", o.optString("path")) ?: o.optString("path"),
                 host = headers?.optJSONArray("Host")?.optString(0) ?: headers?.optString("Host") ?: o.optString("host"),
@@ -93,6 +125,16 @@ data class ServerDraft(
                 pluginOptions = o.optString("plugin_opts", o.optString("plugin_options")),
                 obfs = obfsObject?.optString("type") ?: o.optString("obfs"),
                 obfsPassword = obfsObject?.optString("password") ?: o.optString("obfs_password"),
+                serverPorts = o.optJSONArray("server_ports")?.csv() ?: o.optString("server_ports"),
+                hopInterval = o.optString("hop_interval"),
+                downMbps = o.optString("down_mbps"),
+                upMbps = o.optString("up_mbps"),
+                pinSha256 = tlsObject?.optJSONArray("certificate_public_key_sha256")?.csv()
+                    ?: o.optString("pinSHA256", o.optString("pin_sha256")),
+                headType = o.optString("head_type"),
+                httpHost = o.optString("http_host"),
+                finalMaskJson = (o.opt("FinalMaskObject") ?: transport?.opt("FinalMaskObject"))
+                    .takeUnless { it == null || it == JSONObject.NULL }?.toString().orEmpty(),
                 nameserver = o.optString("nameserver"),
                 publicKey = o.optString("public_key"),
                 tunnelHost = o.optString("tunnel_host"),
@@ -122,10 +164,17 @@ class ConfigDocument private constructor(private val root: JSONObject, val serve
         target.put("type", type)
         target.put("tag", draft.tag.trim())
         target.put("server", draft.server.trim())
-        target.put("server_port", draft.port.trim().toIntOrNull() ?: 443)
+        if (draft.protocol == "Hysteria" && draft.serverPorts.isNotBlank()) {
+            target.remove("server_port")
+            putCsvArray(target, "server_ports", draft.serverPorts)
+        } else {
+            target.put("server_port", draft.port.trim().toIntOrNull() ?: 443)
+            target.remove("server_ports")
+        }
         target.put("enabled", draft.enabled)
         putOrRemove(target, "uuid", draft.uuid)
         putOrRemove(target, "flow", draft.flow)
+        putOrRemove(target, "encryption", draft.encryption, draft.protocol in setOf("VLESS", "Xray"))
         putOrRemove(target, "security", draft.security, draft.protocol == "VMess")
         putOrRemove(target, "xray_security", draft.security, draft.protocol == "Xray")
         putOrRemove(target, "alter_id", draft.alterId, draft.protocol == "VMess")
@@ -137,6 +186,11 @@ class ConfigDocument private constructor(private val root: JSONObject, val serve
         putOrRemove(target, "private_key", draft.privateKey, draft.protocol == "SSH")
         putOrRemove(target, "plugin", draft.plugin, draft.protocol == "Shadowsocks")
         putOrRemove(target, "plugin_opts", draft.pluginOptions, draft.protocol == "Shadowsocks")
+        putOrRemove(target, "security", draft.security, draft.protocol == "Shadowsocks")
+        putOrRemove(target, "head_type", draft.headType, draft.protocol == "Shadowsocks")
+        putOrRemove(target, "http_host", draft.httpHost, draft.protocol == "Shadowsocks")
+        putOrRemove(target, "path", draft.path, draft.protocol == "Shadowsocks")
+        putRawJsonOrRemove(target, "FinalMaskObject", draft.finalMaskJson, draft.protocol == "Shadowsocks")
         putOrRemove(target, "nameserver", draft.nameserver, draft.protocol == "DNSTT")
         putOrRemove(target, "public_key", draft.publicKey, draft.protocol == "DNSTT")
         putOrRemove(target, "tunnel_host", draft.tunnelHost, draft.protocol == "DNSTT")
@@ -146,11 +200,23 @@ class ConfigDocument private constructor(private val root: JSONObject, val serve
             val obfs = JSONObject().put("type", draft.obfs.trim().ifBlank { "salamander" })
             putOrRemove(obfs, "password", draft.obfsPassword)
             target.put("obfs", obfs)
+            putOrRemove(target, "hop_interval", draft.hopInterval)
+            putOrRemove(target, "down_mbps", draft.downMbps)
+            putOrRemove(target, "up_mbps", draft.upMbps)
+            putOrRemove(target, "pinSHA256", draft.pinSha256)
         } else target.remove("obfs")
 
         if (draft.tls && draft.protocol in setOf("VLESS", "Xray", "VMess", "Hysteria")) {
             val tls = (target.opt("tls") as? JSONObject) ?: JSONObject()
             putOrRemove(tls, "server_name", draft.serverName)
+            tls.put("insecure", draft.allowInsecure)
+            putCsvArray(tls, "alpn", draft.alpn)
+            putOrRemove(tls, "certificate", draft.peerCertificate)
+            putCsvArray(tls, "certificate_public_key_sha256", draft.certificateFingerprint)
+            tls.put("fragment", draft.fragment)
+            putOrRemove(tls, "spoof", draft.sniSpoofing)
+            putOrRemove(tls, "spoof_method", draft.spoofMethod)
+            if (draft.echConfigList.isBlank()) tls.remove("ech") else tls.put("ech", JSONObject().put("enabled", true).put("config", csvArray(draft.echConfigList)))
             tls.remove("fingerprint")
             if (draft.fingerprint.isBlank()) tls.remove("utls") else tls.put("utls", JSONObject().put("enabled", true).put("fingerprint", draft.fingerprint.trim()))
             tls.put("enabled", true)
@@ -170,6 +236,23 @@ class ConfigDocument private constructor(private val root: JSONObject, val serve
 
     private fun putOrRemove(target: JSONObject, key: String, value: String, enabled: Boolean = true) {
         if (enabled && value.isNotBlank()) target.put(key, value.trim()) else target.remove(key)
+    }
+
+    private fun csvArray(value: String): JSONArray = JSONArray().apply {
+        value.split(',').map(String::trim).filter(String::isNotBlank).forEach(::put)
+    }
+
+    private fun putCsvArray(target: JSONObject, key: String, value: String) {
+        if (value.isBlank()) target.remove(key) else target.put(key, csvArray(value))
+    }
+
+    private fun putRawJsonOrRemove(target: JSONObject, key: String, value: String, enabled: Boolean = true) {
+        if (!enabled || value.isBlank()) target.remove(key)
+        else {
+            val parsed = runCatching { JSONObject(value) as Any }.getOrNull()
+                ?: runCatching { JSONArray(value) as Any }.getOrNull()
+            target.put(key, parsed ?: value.trim())
+        }
     }
 
     fun remove(index: Int) { if (index in 0 until array.length()) array.remove(index) }
