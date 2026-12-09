@@ -69,6 +69,13 @@ class SingBoxManager(
                 val host = headers.opt("Host")
                 if (host is JSONArray) headers.put("Host", host.optString(0))
             }
+            // Keep long-lived Messenger/Viber TCP sessions alive and allow
+            // sing-box to move sockets to the next Android network after a
+            // Wi-Fi/cellular transition. These are shared dial fields in 1.14.
+            if (!has("connect_timeout")) put("connect_timeout", "15s")
+            if (!has("tcp_keep_alive")) put("tcp_keep_alive", "2m")
+            if (!has("tcp_keep_alive_interval")) put("tcp_keep_alive_interval", "30s")
+            if (!has("network_strategy")) put("network_strategy", "fallback")
         }
         val config = buildConfig(sanitizedOutbound)
         Libbox.checkConfig(config)
@@ -131,6 +138,12 @@ class SingBoxManager(
                     .put("ip_cidr", JSONArray().put("172.19.0.2/32").put("fdfe:dcba:9876::2/128"))
                     .put("action", "hijack-dns")
             )
+            .put(
+                JSONObject()
+                    .put("network", JSONArray().put("tcp").put("udp"))
+                    .put("port", JSONArray().put(53))
+                    .put("action", "hijack-dns")
+            )
         return JSONObject()
             .put("log", JSONObject().put("level", "info"))
             // sing-box 1.14+ DNS server objects; no legacy string server entries.
@@ -188,20 +201,24 @@ class SingBoxManager(
                         "default_domain_resolver",
                         JSONObject().put("server", "direct-cloudflare").put("strategy", "prefer_ipv4"),
                     )
-                    // Reject QUIC so Chrome and similar clients fall back to TCP/TLS.
-                    // This only matches UDP destination port 443; other UDP traffic
-                    // and all TCP traffic still use the active proxy outbound.
+                    // DNS hijacking must run before the QUIC rule. This catches
+                    // virtual DNS and hard-coded UDP/TCP port 53 requests before
+                    // they can reach a local router or the proxy outbound.
                     .put(
                         "rules",
                         JSONArray()
+                            .put(dnsRules.getJSONObject(0))
+                            .put(dnsRules.getJSONObject(1))
+                            // Reject QUIC so Chrome and similar clients fall
+                            // back to TCP/TLS. Other UDP and all TCP remain on
+                            // the active proxy outbound.
                             .put(
                                 JSONObject()
                                     .put("network", JSONArray().put("udp"))
                                     .put("port", JSONArray().put(443))
                                     .put("action", "reject")
                                     .put("method", "default"),
-                            )
-                            .put(dnsRules.getJSONObject(0)),
+                            ),
                     )
                     .put("final", proxyTag)
             )
@@ -384,6 +401,7 @@ private class PlatformBridge(
         networkCallback = null
         interfaceListener = null
         selectedNetwork = null
+        vpn.setUnderlyingNetworks(null)
         stopCallbackThread()
     }
     override fun startNeighborMonitor(listener: NeighborUpdateListener?) {}
@@ -438,6 +456,7 @@ private class PlatformBridge(
     }
 
     private fun publishDefaultInterface(network: Network?) {
+        vpn.setUnderlyingNetworks(network?.let { arrayOf(it) })
         val listener = interfaceListener ?: return
         val properties = network?.let(connectivity::getLinkProperties)
         val name = properties?.interfaceName.orEmpty()

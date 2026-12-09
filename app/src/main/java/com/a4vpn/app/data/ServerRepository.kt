@@ -55,10 +55,7 @@ class ServerRepository(context: Context) {
         } catch (error: Exception) {
             error
         }
-        val tokenHint = if (token.isBlank() && apiError.message?.contains("HTTP 404") == true) {
-            " Repository သည် private ဖြစ်ပါက ဆက်တင်များတွင် GitHub token ထည့်ပါ။"
-        } else ""
-        throw IOException("GitHub Contents API နှင့် raw URL နှစ်ခုလုံး မအောင်မြင်ပါ: API=${apiError.message}; raw=${rawError.message}.$tokenHint")
+        throw IOException("GitHub Contents API နှင့် raw URL နှစ်ခုလုံး မအောင်မြင်ပါ: API=${apiError.message}; raw=${rawError.message}")
     }
 
     private fun fetchContentsApi(token: String): String {
