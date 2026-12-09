@@ -40,6 +40,26 @@
         "server_name": "hy1.itimaek.online",
         "enabled": true
       }
+    },
+    {
+      "protocol": "Hysteria",
+      "type": "hysteria2",
+      "tag": "ထိုင်း",
+      "server": "hy1.itimaek.online",
+      "enabled": true,
+      "obfs": {
+        "type": "salamander"
+      },
+      "tls": {
+        "insecure": false,
+        "fragment": false,
+        "enabled": true,
+        "server_name": "hy1.itimaek.online"
+      },
+      "server_ports": [
+        "40000-50000"
+      ],
+      "password": "itim"
     }
   ]
 }
