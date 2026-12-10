@@ -161,7 +161,8 @@ class SingBoxManager(
                         .put("address", JSONArray().put("172.19.0.1/30").put("fdfe:dcba:9876::1/126"))
                         .put("mtu", Constants.DEFAULT_MTU)
                         .put("auto_route", true)
-                        .put("strict_route", true)
+                        // strict_route is not implemented by Android VpnService;
+                        // keep full routes in the Android Builder below instead.
                         // Explicit sing-box 1.14 UDP NAT fields. The legacy
                         // endpoint_independent_nat option stopped having an
                         // effect after 1.11. Keep mappings open for QUIC and
@@ -201,7 +202,7 @@ class SingBoxManager(
                         "default_domain_resolver",
                         JSONObject().put("server", "direct-cloudflare").put("strategy", "prefer_ipv4"),
                     )
-                    // DNS hijacking must run before the QUIC rule. This catches
+                    // DNS hijacking must run before protocol sniffing. This catches
                     // virtual DNS and hard-coded UDP/TCP port 53 requests before
                     // they can reach a local router or the proxy outbound.
                     .put(
@@ -209,12 +210,14 @@ class SingBoxManager(
                         JSONArray()
                             .put(dnsRules.getJSONObject(0))
                             .put(dnsRules.getJSONObject(1))
-                            // Reject QUIC so Chrome and similar clients fall
-                            // back to TCP/TLS. Other UDP and all TCP remain on
-                            // the active proxy outbound.
+                            // Sniff first, then reject only actual QUIC. Other
+                            // UDP/443 traffic, including Messenger protocols,
+                            // remains available through the active outbound.
+                            .put(JSONObject().put("action", "sniff"))
                             .put(
                                 JSONObject()
                                     .put("network", JSONArray().put("udp"))
+                                    .put("protocol", JSONArray().put("quic"))
                                     .put("port", JSONArray().put(443))
                                     .put("action", "reject")
                                     .put("method", "default"),
@@ -294,7 +297,18 @@ private class PlatformBridge(
 
         if (options.autoRoute) {
             val dnsServers = options.dnsServerAddress
-            while (dnsServers.hasNext()) builder.addDnsServer(dnsServers.next())
+            var dnsCount = 0
+            while (dnsServers.hasNext()) {
+                builder.addDnsServer(dnsServers.next())
+                dnsCount++
+            }
+            // libbox normally supplies the virtual DNS address from dns_address.
+            // Keep an Android-side fallback so the platform never falls back to
+            // the physical router DNS when TunOptions is empty.
+            if (dnsCount == 0) {
+                builder.addDnsServer("172.19.0.2")
+                dnsCount = 1
+            }
 
             var routeCount = 0
             val inet4Routes = options.inet4RouteAddress
@@ -324,7 +338,7 @@ private class PlatformBridge(
                 val route = inet6Excludes.next()
                 builder.excludeRoute(IpPrefix(InetAddress.getByName(route.address()), route.prefix()))
             }
-            LogStore.add("Android TUN route ချိတ်ပြီးပါပြီ — ${routeCount} routes, DNS configured")
+            LogStore.add("Android TUN route ချိတ်ပြီးပါပြီ — ${routeCount} routes, DNS configured ($dnsCount fallback)")
         } else {
             LogStore.add("sing-box TunOptions.autoRoute=false — Android default routes မထည့်ပါ")
         }
