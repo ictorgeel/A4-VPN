@@ -28,7 +28,7 @@
     {
       "protocol": "Shadowsocks",
       "type": "shadowsocks",
-      "tag": "ထိုင်းဆာဗာ",
+      "tag": "စမ်းသပ်ဆာဗာ(၁)🇹🇭",
       "server": "103.253.72.228",
       "server_port": 44187,
       "enabled": true,
@@ -39,7 +39,7 @@
     {
       "protocol": "Shadowsocks",
       "type": "shadowsocks",
-      "tag": "အစမ်း🇸🇬",
+      "tag": "စမ်းသပ်ဆာဗာ🇸🇬",
       "server": "5.34.177.4",
       "server_port": 27207,
       "enabled": true,
