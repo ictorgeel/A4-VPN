@@ -81,7 +81,7 @@ class SingBoxManager(
         Libbox.checkConfig(config)
         LogStore.add(
             "sing-box ဖွဲ့စည်းပုံ စစ်ဆေးပြီးပါပြီ — outbound=${sanitizedOutbound.optString("tag")}, " +
-                "route.final=${sanitizedOutbound.optString("tag")}, tun.stack=system, full-device-route=true",
+                "route.final=${sanitizedOutbound.optString("tag")}, tun.stack=system, full-device-route=true, ipv6-disabled=${Constants.DISABLE_IPV6}",
         )
         LogStore.add("libbox CommandServer စတင်နေပါသည်")
         commandServer = CommandServer(this, platform).also {
@@ -105,6 +105,12 @@ class SingBoxManager(
     private fun buildConfig(outbound: JSONObject): String {
         if (!outbound.has("tag")) outbound.put("tag", "proxy")
         val proxyTag = outbound.optString("tag", "proxy")
+        val tunAddresses = JSONArray().put("172.19.0.1/30").apply {
+            if (!Constants.DISABLE_IPV6) put("fdfe:dcba:9876::1/126")
+        }
+        val tunDnsAddresses = JSONArray().put("172.19.0.2").apply {
+            if (!Constants.DISABLE_IPV6) put("fdfe:dcba:9876::2")
+        }
         val dnsServers = JSONArray()
             // Keep one direct bootstrap resolver only for resolving a proxy
             // server hostname before the proxy itself is connected.
@@ -143,7 +149,9 @@ class SingBoxManager(
         val dnsRules = JSONArray()
             .put(
                 JSONObject()
-                    .put("ip_cidr", JSONArray().put("172.19.0.2/32").put("fdfe:dcba:9876::2/128"))
+                    .put("ip_cidr", JSONArray().put("172.19.0.2/32").apply {
+                        if (!Constants.DISABLE_IPV6) put("fdfe:dcba:9876::2/128")
+                    })
                     .put("action", "hijack-dns")
             )
             .put(
@@ -155,7 +163,7 @@ class SingBoxManager(
         return JSONObject()
             .put("log", JSONObject().put("level", "info"))
             // sing-box 1.14+ DNS server objects; no legacy string server entries.
-            .put("dns", JSONObject().put("servers", dnsServers).put("final", "direct-cloudflare").put("strategy", "prefer_ipv4"))
+            .put("dns", JSONObject().put("servers", dnsServers).put("final", "direct-cloudflare").put("strategy", if (Constants.DISABLE_IPV6) "ipv4_only" else "prefer_ipv4"))
             // Do not ask libbox to initialize its persistent cache file on Android startup.
             .put("experimental", JSONObject().put("cache_file", JSONObject().put("enabled", false)))
             .put(
@@ -166,7 +174,7 @@ class SingBoxManager(
                         .put("interface_name", "a4-tun")
                         // sing-box 1.14 uses the combined address field. Keep the
                         // Android Builder addresses below in lockstep with it.
-                        .put("address", JSONArray().put("172.19.0.1/30").put("fdfe:dcba:9876::1/126"))
+                        .put("address", tunAddresses)
                         .put("mtu", Constants.DEFAULT_MTU)
                         .put("auto_route", true)
                         // strict_route is not implemented by Android VpnService;
@@ -187,7 +195,7 @@ class SingBoxManager(
                         // network stack silently stalling DNS/HTTPS traffic.
                         .put("stack", "system")
                         .put("dns_mode", "hijack")
-                        .put("dns_address", JSONArray().put("172.19.0.2").put("fdfe:dcba:9876::2"))
+                        .put("dns_address", tunDnsAddresses)
                 )
             )
             .put(
@@ -296,11 +304,13 @@ private class PlatformBridge(
             builder.addAddress(address.address(), address.prefix())
             addressCount++
         }
-        val inet6Address = options.inet6Address
-        while (inet6Address.hasNext()) {
-            val address = inet6Address.next()
-            builder.addAddress(address.address(), address.prefix())
-            addressCount++
+        if (!Constants.DISABLE_IPV6) {
+            val inet6Address = options.inet6Address
+            while (inet6Address.hasNext()) {
+                val address = inet6Address.next()
+                builder.addAddress(address.address(), address.prefix())
+                addressCount++
+            }
         }
         check(addressCount > 0) { "sing-box TUN တွင် address မရှိပါ" }
 
@@ -308,8 +318,11 @@ private class PlatformBridge(
             val dnsServers = options.dnsServerAddress
             var dnsCount = 0
             while (dnsServers.hasNext()) {
-                builder.addDnsServer(dnsServers.next())
-                dnsCount++
+                val dnsServer = dnsServers.next()
+                if (!Constants.DISABLE_IPV6 || !dnsServer.contains(":")) {
+                    builder.addDnsServer(dnsServer)
+                    dnsCount++
+                }
             }
             // libbox normally supplies the virtual DNS address from dns_address.
             // Keep an Android-side fallback so the platform never falls back to
@@ -326,28 +339,31 @@ private class PlatformBridge(
                 builder.addRoute(route.address(), route.prefix())
                 routeCount++
             }
-            val inet6Routes = options.inet6RouteAddress
-            while (inet6Routes.hasNext()) {
-                val route = inet6Routes.next()
-                builder.addRoute(route.address(), route.prefix())
-                routeCount++
+            if (!Constants.DISABLE_IPV6) {
+                val inet6Routes = options.inet6RouteAddress
+                while (inet6Routes.hasNext()) {
+                    val route = inet6Routes.next()
+                    builder.addRoute(route.address(), route.prefix())
+                    routeCount++
+                }
             }
             if (routeCount == 0) {
                 builder.addRoute("0.0.0.0", 0)
-                builder.addRoute("::", 0)
-                routeCount = 2
+                routeCount = 1
             }
             val inet4Excludes = options.inet4RouteExcludeAddress
             while (inet4Excludes.hasNext()) {
                 val route = inet4Excludes.next()
                 builder.excludeRoute(IpPrefix(InetAddress.getByName(route.address()), route.prefix()))
             }
-            val inet6Excludes = options.inet6RouteExcludeAddress
-            while (inet6Excludes.hasNext()) {
-                val route = inet6Excludes.next()
-                builder.excludeRoute(IpPrefix(InetAddress.getByName(route.address()), route.prefix()))
+            if (!Constants.DISABLE_IPV6) {
+                val inet6Excludes = options.inet6RouteExcludeAddress
+                while (inet6Excludes.hasNext()) {
+                    val route = inet6Excludes.next()
+                    builder.excludeRoute(IpPrefix(InetAddress.getByName(route.address()), route.prefix()))
+                }
             }
-            LogStore.add("Android TUN route ချိတ်ပြီးပါပြီ — ${routeCount} routes, DNS configured ($dnsCount fallback)")
+            LogStore.add("Android TUN route ချိတ်ပြီးပါပြီ — ${routeCount} IPv4 routes, DNS configured ($dnsCount), IPv6 disabled=${Constants.DISABLE_IPV6}")
         } else {
             LogStore.add("sing-box TunOptions.autoRoute=false — Android default routes မထည့်ပါ")
         }

@@ -23,6 +23,8 @@ object Constants {
     const val EXTRA_VPN_ERROR = "error"
     // Leave headroom for mobile transport and WebSocket/TLS encapsulation.
     const val DEFAULT_MTU = 1400
+    /** Mobile-network fallback: omit IPv6 TUN routes and request IPv4-only DNS answers. */
+    const val DISABLE_IPV6 = true
     const val SERVER_CONNECT_TIMEOUT_MS = 10_000
     const val SERVER_READ_TIMEOUT_MS = 15_000
     const val SERVER_MAX_BYTES = 1_048_576
