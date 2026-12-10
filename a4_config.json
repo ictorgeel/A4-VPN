@@ -24,6 +24,17 @@
           "Host": "game.ooreedoo.click"
         }
       }
+    },
+    {
+      "protocol": "Shadowsocks",
+      "type": "shadowsocks",
+      "tag": "ထိုင်းဆာဗာ",
+      "server": "103.253.72.228",
+      "server_port": 44187,
+      "enabled": true,
+      "method": "chacha20-ietf-poly1305",
+      "cipher": "chacha20-ietf-poly1305",
+      "password": "YX5\/cC3i6Hdda5K7DUvwDtLwBsPVGHJ1dDLwMRa266w="
     }
   ]
 }
