@@ -16,10 +16,13 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.net.HttpURLConnection
+import java.net.URL
 
 class A4VpnService : VpnService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var startupJob: Job? = null
+    private var healthJob: Job? = null
     @Volatile private var manager: SingBoxManager? = null
     @Volatile private var activeServer: Server? = null
     @Volatile private var stopping = false
@@ -53,6 +56,8 @@ class A4VpnService : VpnService() {
         reconnectScheduled = false
         startupJob?.cancel()
         startupJob = null
+        healthJob?.cancel()
+        healthJob = null
         manager?.stop()
         manager = null
         activeServer = null
@@ -72,6 +77,9 @@ class A4VpnService : VpnService() {
             candidate = SingBoxManager(this@A4VpnService, this@A4VpnService) { handleEngineStopped() }
             candidate.start(selected.outbound)
             check(candidate.isRunning()) { "libbox service stopped during startup" }
+            check(verifyTunnelTraffic()) {
+                "VPN TUN ဖန်တီးပြီးပါပြီ၊ သို့သော် DNS/proxy traffic စမ်းသပ်မှု မအောင်မြင်ပါ။"
+            }
             if (!currentCoroutineContext().isActive || stopping) {
                 candidate.stop()
                 false
@@ -79,6 +87,7 @@ class A4VpnService : VpnService() {
                 manager = candidate
                 broadcastState(true)
                 LogStore.add("VPN tunnel ချိတ်ဆက်ပြီးပါပြီ — Android VPN TUN active")
+                startHealthMonitor()
                 true
             }
         } catch (cancelled: CancellationException) {
@@ -99,6 +108,9 @@ class A4VpnService : VpnService() {
 
     private fun handleEngineStopped() {
         if (stopping || reconnectScheduled) return
+        if (manager == null && startupJob?.isActive == true) return
+        healthJob?.cancel()
+        healthJob = null
         manager = null
         val selected = activeServer ?: return
         reconnectScheduled = true
@@ -128,6 +140,8 @@ class A4VpnService : VpnService() {
         stopping = true
         startupJob?.cancel()
         startupJob = null
+        healthJob?.cancel()
+        healthJob = null
         manager?.stop()
         manager = null
         activeServer = null
@@ -163,6 +177,59 @@ class A4VpnService : VpnService() {
         .setOngoing(true)
         .setCategory(NotificationCompat.CATEGORY_SERVICE)
         .build()
+
+    /**
+     * This request is intentionally not protected. It must traverse the Android
+     * VPN TUN, sing-box DNS, the selected outbound, and the return path before
+     * the service reports Connected. A TUN descriptor alone is not proof that
+     * application traffic is working.
+     */
+    private suspend fun verifyTunnelTraffic(): Boolean {
+        val endpoints = listOf(
+            "https://www.gstatic.com/generate_204",
+            "https://cp.cloudflare.com/",
+        )
+        for (endpoint in endpoints) {
+            if (!currentCoroutineContext().isActive || stopping) return false
+            val connection = runCatching { URL(endpoint).openConnection() as HttpURLConnection }.getOrNull() ?: continue
+            try {
+                connection.requestMethod = "GET"
+                connection.instanceFollowRedirects = true
+                connection.useCaches = false
+                connection.connectTimeout = 8_000
+                connection.readTimeout = 8_000
+                connection.setRequestProperty("Cache-Control", "no-cache")
+                val code = connection.responseCode
+                if (code in 100..599) {
+                    LogStore.add("VPN traffic health check အောင်မြင်ပါသည် — HTTP $code")
+                    return true
+                }
+                LogStore.add("VPN traffic health check မအောင်မြင်ပါ — HTTP $code ($endpoint)")
+            } catch (error: Throwable) {
+                LogStore.add("VPN traffic health check မအောင်မြင်ပါ — ${error.javaClass.simpleName}: ${error.message ?: error}")
+            } finally {
+                connection.disconnect()
+            }
+        }
+        return false
+    }
+
+    private fun startHealthMonitor() {
+        healthJob?.cancel()
+        healthJob = serviceScope.launch {
+            while (isActive && !stopping) {
+                delay(30_000)
+                if (!isActive || stopping) break
+                if (!verifyTunnelTraffic()) {
+                    LogStore.add("VPN traffic ပြတ်တောက်နေပါသည်။ sing-box ကို ပြန်လည်စတင်နေပါသည်။")
+                    manager?.stop()
+                    manager = null
+                    handleEngineStopped()
+                    break
+                }
+            }
+        }
+    }
 
     private fun Server.hostLabel(): String = outbound.optString("server", "မသိရသေးပါ")
 
