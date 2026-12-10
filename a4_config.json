@@ -35,6 +35,17 @@
       "method": "chacha20-ietf-poly1305",
       "cipher": "chacha20-ietf-poly1305",
       "password": "YX5\/cC3i6Hdda5K7DUvwDtLwBsPVGHJ1dDLwMRa266w="
+    },
+    {
+      "protocol": "Shadowsocks",
+      "type": "shadowsocks",
+      "tag": "စမ်းသပ်၁",
+      "server": "5.34.177.4",
+      "server_port": 27207,
+      "enabled": true,
+      "method": "chacha20-ietf-poly1305",
+      "cipher": "chacha20-ietf-poly1305",
+      "password": "siu2fglrco225s49"
     }
   ]
 }
