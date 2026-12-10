@@ -106,18 +106,25 @@ class SingBoxManager(
         if (!outbound.has("tag")) outbound.put("tag", "proxy")
         val proxyTag = outbound.optString("tag", "proxy")
         val dnsServers = JSONArray()
-            // Resolve outside the proxy to avoid a startup circular dependency:
-            // the proxy needs DNS for a hostname, while DNS through the proxy
-            // needs the proxy to be usable first. The resolver sockets are still
-            // protected by VpnService.protect(fd); only app payload traffic uses
-            // the selected proxy outbound.
-            // Use DoH over the protected underlying network. Many mobile
-            // networks block UDP/53, which otherwise leaves every app at
-            // "Waiting for network" even though the VPN icon is visible.
+            // Keep one direct bootstrap resolver only for resolving a proxy
+            // server hostname before the proxy itself is connected.
+            .put(
+                JSONObject()
+                    .put("type", "https")
+                    .put("tag", "bootstrap-cloudflare")
+                    .put("server", "1.1.1.1")
+                    .put("server_port", 443)
+                    .put("path", "/dns-query")
+                    .put("tls", JSONObject().put("enabled", true).put("server_name", "cloudflare-dns.com")),
+            )
+            // Application DNS uses remote DoH through the active outbound.
+            // This prevents local/router DNS such as 192.168.1.1:53 from
+            // bypassing proxy_all or leaking outside the tunnel.
             .put(
                 JSONObject()
                     .put("type", "https")
                     .put("tag", "direct-cloudflare")
+                    .put("detour", proxyTag)
                     .put("server", "1.1.1.1")
                     .put("server_port", 443)
                     .put("path", "/dns-query")
@@ -127,6 +134,7 @@ class SingBoxManager(
                 JSONObject()
                     .put("type", "https")
                     .put("tag", "direct-google")
+                    .put("detour", proxyTag)
                     .put("server", "8.8.8.8")
                     .put("server_port", 443)
                     .put("path", "/dns-query")
@@ -200,7 +208,7 @@ class SingBoxManager(
                     .put("override_android_vpn", true)
                     .put(
                         "default_domain_resolver",
-                        JSONObject().put("server", "direct-cloudflare").put("strategy", "prefer_ipv4"),
+                        JSONObject().put("server", "bootstrap-cloudflare").put("strategy", "prefer_ipv4"),
                     )
                     // DNS hijacking must run before protocol sniffing. This catches
                     // virtual DNS and hard-coded UDP/TCP port 53 requests before
