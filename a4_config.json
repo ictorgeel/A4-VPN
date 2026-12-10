@@ -35,6 +35,30 @@
       "method": "chacha20-ietf-poly1305",
       "cipher": "chacha20-ietf-poly1305",
       "password": "YX5\/cC3i6Hdda5K7DUvwDtLwBsPVGHJ1dDLwMRa266w="
+    },
+    {
+      "protocol": "Hysteria",
+      "type": "hysteria2",
+      "tag": "စမ်းသပ်ဆာဗာ",
+      "server": "hy1.itimaek.online",
+      "server_ports": [
+        "40000-50000"
+      ],
+      "enabled": true,
+      "password": "itim",
+      "obfs": {
+        "type": "salamander"
+      },
+      "tls": {
+        "server_name": "hy1.itimaek.online",
+        "insecure": false,
+        "fragment": false,
+        "utls": {
+          "enabled": true,
+          "fingerprint": "true"
+        },
+        "enabled": true
+      }
     }
   ]
 }
