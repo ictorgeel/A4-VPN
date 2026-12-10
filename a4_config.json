@@ -3,7 +3,7 @@
     {
       "protocol": "VLESS",
       "type": "vless",
-      "tag": "Thailand 2",
+      "tag": "အစမ်းဆာဗာ(၁)🇹🇭",
       "server": "170.114.45.229",
       "server_port": 443,
       "enabled": true,
@@ -15,7 +15,8 @@
         "utls": {
           "enabled": true,
           "fingerprint": "chrome"
-        }
+        },
+        "fragment": false
       },
       "transport": {
         "type": "ws",
@@ -23,12 +24,13 @@
         "headers": {
           "Host": "game.ooreedoo.click"
         }
-      }
+      },
+      "encryption": "none"
     },
     {
       "protocol": "Shadowsocks",
       "type": "shadowsocks",
-      "tag": "စမ်းသပ်ဆာဗာ(၁)🇹🇭",
+      "tag": "စမ်းသပ်ဆာဗာ(၂)🇹🇭",
       "server": "103.253.72.228",
       "server_port": 44187,
       "enabled": true,
