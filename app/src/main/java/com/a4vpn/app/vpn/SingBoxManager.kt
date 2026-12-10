@@ -210,12 +210,13 @@ class SingBoxManager(
                         JSONArray()
                             .put(dnsRules.getJSONObject(0))
                             .put(dnsRules.getJSONObject(1))
-                            // Sniff first, then reject only actual QUIC. Other
-                            // UDP/443 traffic, including Messenger protocols,
-                            // remains available through the active outbound.
+                            // Sniff first, then reject actual QUIC only for
+                            // Chrome. Messenger and Viber may use UDP/443 and
+                            // must remain available through the proxy outbound.
                             .put(JSONObject().put("action", "sniff"))
                             .put(
                                 JSONObject()
+                                    .put("package_name", JSONArray().put("com.android.chrome"))
                                     .put("network", JSONArray().put("udp"))
                                     .put("protocol", JSONArray().put("quic"))
                                     .put("port", JSONArray().put(443))
