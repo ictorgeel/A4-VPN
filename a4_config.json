@@ -59,6 +59,44 @@
       "method": "chacha20-ietf-poly1305",
       "cipher": "chacha20-ietf-poly1305",
       "password": "PWpjPo3tqhPN4yRZ"
+    },
+    {
+      "protocol": "Shadowsocks",
+      "type": "shadowsocks",
+      "tag": "US FREE",
+      "server": "23.230.52.119",
+      "server_port": 42878,
+      "enabled": true,
+      "method": "chacha20-ietf-poly1305",
+      "cipher": "chacha20-ietf-poly1305",
+      "password": "ijoUwfdnkz7mX4pWdkSpmEixTZCt2TRm1JDr4BSaBAWkLxYGoXBHXadFKY5D5ZfoVTwqsx46jCmEUDnQUizJDYrM7B5anhnu"
+    },
+    {
+      "protocol": "VLESS",
+      "type": "vless",
+      "tag": "SG FREE",
+      "server": "139.162.27.96",
+      "server_port": 2096,
+      "enabled": true,
+      "uuid": "6e59d5c5-7aa3-4c36-a4c4-e3b899525ed2",
+      "encryption": "none",
+      "tls": {
+        "server_name": "free-server.techsonic.dev",
+        "insecure": false,
+        "fragment": false,
+        "utls": {
+          "enabled": true,
+          "fingerprint": "chrome"
+        },
+        "enabled": true
+      },
+      "transport": {
+        "type": "ws",
+        "path": "\/free-server.techsonic.dev",
+        "headers": {
+          "Host": "free-server.techsonic.dev"
+        }
+      }
     }
   ]
 }
