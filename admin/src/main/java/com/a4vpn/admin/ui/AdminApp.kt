@@ -1,7 +1,9 @@
 package com.a4vpn.admin.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,6 +35,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -53,6 +56,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardOptions
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -152,8 +157,48 @@ private fun ServersScreen(vm: AdminViewModel, servers: List<ServerDraft>, loaded
 private fun ServerEditor(initial: ServerDraft, onCancel: () -> Unit, onSave: (ServerDraft) -> Unit) {
     var form by remember(initial) { mutableStateOf(initial) }
     var protocolMenu by remember { mutableStateOf(false) }
-    Scaffold(topBar = { TopAppBar(title = { Text("${form.protocol} Server") }, navigationIcon = { TextButton(onClick = onCancel) { Text("Cancel") } }, actions = { TextButton(onClick = { onSave(form) }) { Text("Done") } }) }) { padding ->
+    var editorTab by remember(initial) { mutableStateOf(0) }
+    var jsonText by remember(initial) { mutableStateOf(initial.toEditorJson()) }
+    var jsonError by remember(initial) { mutableStateOf<String?>(null) }
+    fun parseJsonDraft(): ServerDraft? {
+        return runCatching { ServerDraft.fromEditorJson(jsonText) }
+            .onSuccess { jsonError = null }
+            .onFailure { jsonError = "Invalid server JSON: ${it.message ?: "check the JSON syntax and fields"}" }
+            .getOrNull()
+    }
+    fun syncJsonToForm(): Boolean {
+        val parsed = parseJsonDraft() ?: return false
+        form = parsed
+        return true
+    }
+    Scaffold(topBar = { TopAppBar(title = { Text("${form.protocol} Server") }, navigationIcon = { TextButton(onClick = onCancel) { Text("Cancel") } }, actions = { TextButton(onClick = {
+        if (editorTab == 1) parseJsonDraft()?.let(onSave) else onSave(form)
+    }) { Text("Done") } }) }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = editorTab == 0, onClick = {
+                    if (editorTab != 1 || syncJsonToForm()) editorTab = 0
+                }, label = { Text("Form") })
+                FilterChip(selected = editorTab == 1, onClick = {
+                    if (editorTab == 0) jsonText = form.toEditorJson()
+                    jsonError = null
+                    editorTab = 1
+                }, label = { Text("JSON") })
+            }
+            if (editorTab == 1) {
+                OutlinedTextField(
+                    value = jsonText,
+                    onValueChange = { jsonText = it; jsonError = null },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Server JSON") },
+                    minLines = 16,
+                    maxLines = 30,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
+                    isError = jsonError != null,
+                    supportingText = { jsonError?.let { Text(it, color = MaterialTheme.colorScheme.error) } }
+                )
+                OutlinedButton(onClick = { syncJsonToForm() }, modifier = Modifier.fillMaxWidth()) { Text("Validate JSON") }
+            } else {
             Text("Protocol / ချိတ်ဆက်မှုအမျိုးအစား", style = MaterialTheme.typography.titleLarge)
             androidx.compose.foundation.layout.Box {
                 OutlinedButton(onClick = { protocolMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(form.protocol) }
@@ -166,13 +211,16 @@ private fun ServerEditor(initial: ServerDraft, onCancel: () -> Unit, onSave: (Se
             Field("Tag / server name", form.tag) { form = form.copy(tag = it) }
             Field("Server address / host", form.server) { form = form.copy(server = it) }
             Field("Server port", form.port) { form = form.copy(port = it) }
+            if (form.protocol == "SSH") {
+                Field("Payload", form.payload) { form = form.copy(payload = it) }
+            }
             when (form.protocol) {
                 "VLESS", "Xray" -> {
                     Field("UUID", form.uuid) { form = form.copy(uuid = it) }
                     Field("Flow (optional)", form.flow) { form = form.copy(flow = it) }
                     Field("Encryption (metadata)", form.encryption) { form = form.copy(encryption = it) }
                     Field("Xray security (optional)", form.security) { form = form.copy(security = it) }
-                    Field("Network (ws/tcp/grpc/httpupgrade/xhttp)", form.network) { form = form.copy(network = it) }
+                    OptionChips("Network / transport", listOf("ws", "tcp", "grpc", "httpupgrade", "xhttp"), form.network) { form = form.copy(network = it) }
                     Field("WebSocket / transport path", form.path) { form = form.copy(path = it) }
                     Field("WebSocket host", form.host) { form = form.copy(host = it) }
                 }
@@ -180,7 +228,7 @@ private fun ServerEditor(initial: ServerDraft, onCancel: () -> Unit, onSave: (Se
                     Field("UUID", form.uuid) { form = form.copy(uuid = it) }
                     Field("Alter ID", form.alterId) { form = form.copy(alterId = it) }
                     Field("Cipher / security", form.security) { form = form.copy(security = it, method = it) }
-                    Field("Transport / network", form.network) { form = form.copy(network = it) }
+                    OptionChips("Transport / network", listOf("ws", "tcp", "grpc", "httpupgrade", "xhttp"), form.network) { form = form.copy(network = it) }
                     Field("Transport path", form.path) { form = form.copy(path = it) }
                     Field("Transport Host", form.host) { form = form.copy(host = it) }
                 }
@@ -205,11 +253,7 @@ private fun ServerEditor(initial: ServerDraft, onCancel: () -> Unit, onSave: (Se
                     Field("Path", form.path) { form = form.copy(path = it) }
                     Field("FinalMaskObject (raw JSON)", form.finalMaskJson) { form = form.copy(finalMaskJson = it) }
                 }
-                "SSH" -> {
-                    Field("Username", form.username) { form = form.copy(username = it) }
-                    Field("Password (optional)", form.password) { form = form.copy(password = it) }
-                    Field("Private key (optional)", form.privateKey) { form = form.copy(privateKey = it) }
-                }
+                "SSH" -> Unit
                 "DNSTT" -> {
                     Field("Nameserver / domain", form.nameserver) { form = form.copy(nameserver = it) }
                     Field("Public key", form.publicKey) { form = form.copy(publicKey = it) }
@@ -218,11 +262,11 @@ private fun ServerEditor(initial: ServerDraft, onCancel: () -> Unit, onSave: (Se
                 }
             }
             if (form.protocol in setOf("VLESS", "Xray", "VMess", "Hysteria")) {
-                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(form.tls, { form = form.copy(tls = it) }); Text("TLS enabled") }
+                OptionChips("TLS", listOf("On", "Off"), if (form.tls) "On" else "Off") { form = form.copy(tls = it == "On") }
                 Field("TLS server_name / SNI", form.serverName) { form = form.copy(serverName = it) }
                 Field("TLS uTLS fingerprint (optional)", form.fingerprint) { form = form.copy(fingerprint = it) }
-                Field("ALPN (comma-separated)", form.alpn) { form = form.copy(alpn = it) }
-                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(form.allowInsecure, { form = form.copy(allowInsecure = it) }); Text("allowInsecure") }
+                AlpnChips(form.alpn) { form = form.copy(alpn = it) }
+                OptionChips("Allow insecure", listOf("Off", "On"), if (form.allowInsecure) "On" else "Off") { form = form.copy(allowInsecure = it == "On") }
                 Field("ECH config list (comma-separated)", form.echConfigList) { form = form.copy(echConfigList = it) }
                 Field("Peer certificate (PEM)", form.peerCertificate) { form = form.copy(peerCertificate = it) }
                 Field("Certificate public-key SHA256", form.certificateFingerprint) { form = form.copy(certificateFingerprint = it, pinSha256 = it) }
@@ -231,7 +275,41 @@ private fun ServerEditor(initial: ServerDraft, onCancel: () -> Unit, onSave: (Se
                 Field("SNI Spoofing method", form.spoofMethod) { form = form.copy(spoofMethod = it) }
             }
             Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(form.enabled, { form = form.copy(enabled = it) }); Text("Enabled / အသုံးပြုမည်") }
-            Button(onClick = { onSave(form) }, modifier = Modifier.fillMaxWidth()) { Text("Save server") }
+            }
+            Button(onClick = {
+                if (editorTab == 1) {
+                    parseJsonDraft()?.let(onSave)
+                } else onSave(form)
+            }, modifier = Modifier.fillMaxWidth()) { Text("Save server") }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OptionChips(label: String, options: List<String>, selected: String, onSelect: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            options.forEach { option -> FilterChip(selected == option, onClick = { onSelect(option) }, label = { Text(option) }) }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AlpnChips(value: String, onChange: (String) -> Unit) {
+    val selected = value.split(',').map(String::trim).filter(String::isNotBlank).toSet()
+    val options = (listOf("h2", "http/1.1") + selected).distinct()
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text("ALPN", style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            options.forEach { option ->
+                FilterChip(option in selected, onClick = {
+                    val next = if (option in selected) selected - option else selected + option
+                    onChange(next.joinToString(","))
+                }, label = { Text(option) })
+            }
         }
     }
 }

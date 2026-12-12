@@ -39,6 +39,7 @@ data class ServerDraft(
     val password: String = "",
     val username: String = "",
     val privateKey: String = "",
+    val payload: String = "",
     val plugin: String = "",
     val pluginOptions: String = "",
     val obfs: String = "",
@@ -58,6 +59,16 @@ data class ServerDraft(
 ) {
     companion object {
         val protocols = listOf("VLESS", "VMess", "Xray", "Hysteria", "Shadowsocks", "SSH", "DNSTT")
+
+        fun fromEditorJson(text: String): ServerDraft {
+            val item = JSONObject(text)
+            require(item.has("protocol") || item.has("type") || item.has("outbound")) {
+                "A server protocol or outbound object is required"
+            }
+            val draft = fromJson(item)
+            require(draft.server.isNotBlank()) { "A server address is required" }
+            return draft
+        }
 
         private fun labelForType(type: String): String = when (type.lowercase()) {
             "vmess" -> "VMess"
@@ -121,6 +132,7 @@ data class ServerDraft(
                 password = o.optString("password"),
                 username = o.optString("user", o.optString("username")),
                 privateKey = o.optString("private_key"),
+                payload = o.optString("payload", item.optString("payload")),
                 plugin = o.optString("plugin"),
                 pluginOptions = o.optString("plugin_opts", o.optString("plugin_options")),
                 obfs = obfsObject?.optString("type") ?: o.optString("obfs"),
@@ -142,6 +154,8 @@ data class ServerDraft(
             )
         }
     }
+
+    fun toEditorJson(): String = ConfigDocument.editorJson(this)
 }
 
 class ConfigDocument private constructor(private val root: JSONObject, val serverKey: String) {
@@ -184,6 +198,7 @@ class ConfigDocument private constructor(private val root: JSONObject, val serve
         putOrRemove(target, "user", draft.username, draft.protocol == "SSH")
         putOrRemove(target, "username", draft.username, draft.protocol == "SSH")
         putOrRemove(target, "private_key", draft.privateKey, draft.protocol == "SSH")
+        putOrRemove(target, "payload", draft.payload, draft.protocol == "SSH")
         putOrRemove(target, "plugin", draft.plugin, draft.protocol == "Shadowsocks")
         putOrRemove(target, "plugin_opts", draft.pluginOptions, draft.protocol == "Shadowsocks")
         putOrRemove(target, "security", draft.security, draft.protocol == "Shadowsocks")
@@ -272,6 +287,13 @@ class ConfigDocument private constructor(private val root: JSONObject, val serve
     fun json(): String = root.toString(2)
 
     companion object {
+        fun editorJson(draft: ServerDraft): String {
+            val root = JSONObject().put("servers", JSONArray())
+            val document = ConfigDocument(root, "servers")
+            document.upsert(null, draft)
+            return document.array.getJSONObject(0).toString(2)
+        }
+
         fun parse(text: String): ConfigDocument {
             val root = JSONObject(text)
             val key = when {
