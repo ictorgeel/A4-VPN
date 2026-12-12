@@ -48,6 +48,17 @@
       "method": "chacha20-ietf-poly1305",
       "cipher": "chacha20-ietf-poly1305",
       "password": "siu2fglrco225s49"
+    },
+    {
+      "protocol": "Shadowsocks",
+      "type": "shadowsocks",
+      "tag": "US FREE 2G\/3G\/4G",
+      "server": "47.252.55.32",
+      "server_port": 20001,
+      "enabled": true,
+      "method": "chacha20-ietf-poly1305",
+      "cipher": "chacha20-ietf-poly1305",
+      "password": "PWpjPo3tqhPN4yRZ"
     }
   ]
 }
