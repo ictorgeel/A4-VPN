@@ -28,8 +28,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val connecting = MutableStateFlow(false)
     val connectionError = MutableStateFlow<String?>(null)
     val darkTheme = MutableStateFlow(preferences.getBoolean(Constants.DARK_THEME, false))
-    val proxyAllApps = MutableStateFlow(preferences.getBoolean(Constants.PROXY_ALL_APPS, true))
-    val proxyPackages = MutableStateFlow(preferences.getStringSet(Constants.PROXY_PACKAGES, emptySet()).orEmpty().toSet())
+    val language = MutableStateFlow(preferences.getString(Constants.LANGUAGE, "my").orEmpty().takeIf { it == "en" || it == "my" } ?: "my")
     val showServers = MutableStateFlow(false)
     val logs = LogStore.lines
     val duration = MutableStateFlow("00:00:00")
@@ -125,10 +124,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     servers.value = catalog.servers
                     catalogSource.value = catalog.source
                     catalogFetchedAt.value = catalog.fetchedAt
-                    catalogMessage.value = catalog.warning ?: when (catalog.source) {
-                        ServerRepository.Source.REMOTE -> "ဆာဗာစာရင်း အသစ်ရပါပြီ။"
-                        ServerRepository.Source.CACHE -> "သိမ်းထားသော ဆာဗာစာရင်းကို အသုံးပြုနေပါသည်။"
-                        ServerRepository.Source.FALLBACK -> "မူလ ဆာဗာစာရင်းကို အသုံးပြုနေပါသည်။"
+                    catalogMessage.value = when {
+                        catalog.warning != null && language.value == "en" -> "Could not refresh the server list. Showing ${if (catalog.source == ServerRepository.Source.CACHE) "the saved list" else "the default list"}."
+                        catalog.warning != null -> catalog.warning
+                        language.value == "en" -> when (catalog.source) {
+                            ServerRepository.Source.REMOTE -> "Server list updated."
+                            ServerRepository.Source.CACHE -> "Using the saved server list."
+                            ServerRepository.Source.FALLBACK -> "Using the default server list."
+                        }
+                        else -> when (catalog.source) {
+                            ServerRepository.Source.REMOTE -> "ဆာဗာစာရင်း အသစ်ရပါပြီ။"
+                            ServerRepository.Source.CACHE -> "သိမ်းထားသော ဆာဗာစာရင်းကို အသုံးပြုနေပါသည်။"
+                            ServerRepository.Source.FALLBACK -> "မူလ ဆာဗာစာရင်းကို အသုံးပြုနေပါသည်။"
+                        }
                     }
                     // Replace the selected object too. Keeping the old object here
                     // would make a refreshed server with the same ID reconnect with
@@ -150,7 +158,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         selected.value = servers.value.firstOrNull()
                     }
                 }
-                .onFailure { error -> catalogMessage.value = "ဆာဗာစာရင်း ဖတ်၍မရပါ။ ${error.message ?: "အမည်မသိအမှား"}" }
+        .onFailure { error -> catalogMessage.value = if (language.value == "en") "Could not read server list: ${error.message ?: "unknown error"}" else "ဆာဗာစာရင်း ဖတ်၍မရပါ။ ${error.message ?: "အမည်မသိအမှား"}" }
             refreshing.value = false
         }
     }
@@ -169,10 +177,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         } else {
             if (connecting.value) return
             connectionError.value = null
-            if (!proxyAllApps.value && proxyPackages.value.isEmpty()) {
-                connectionError.value = "VPN-д оруулах апп-аа Settings хэсгээс сонгоно уу."
-                return
-            }
             if (!server.enabled || !server.connectable) {
                 connectionError.value = server.validationError ?: if (server.outbound.optString("type") == "dnstt") {
                     "DNSTT ချိတ်ဆက်ရန် dnstt-client/local SOCKS forwarding မပါဝင်သေးပါ။"
@@ -198,17 +202,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         preferences.edit().putBoolean(Constants.DARK_THEME, enabled).apply()
     }
 
-    fun setProxyAllApps(enabled: Boolean) {
-        proxyAllApps.value = enabled
-        preferences.edit().putBoolean(Constants.PROXY_ALL_APPS, enabled).apply()
-    }
-
-    fun toggleProxyPackage(packageName: String) {
-        val updated = proxyPackages.value.toMutableSet().apply {
-            if (!add(packageName)) remove(packageName)
-        }
-        proxyPackages.value = updated
-        preferences.edit().putStringSet(Constants.PROXY_PACKAGES, updated).apply()
+    fun setLanguage(value: String) {
+        val cleaned = if (value == "en") "en" else "my"
+        language.value = cleaned
+        preferences.edit().putString(Constants.LANGUAGE, cleaned).apply()
     }
 
     fun setGithubToken(token: String) {

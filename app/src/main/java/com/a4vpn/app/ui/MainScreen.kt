@@ -40,6 +40,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 @Composable
 fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
+    val language by vm.language.collectAsState()
+    val t: (String) -> String = { AppStrings.text(it, language) }
     val selected by vm.selected.collectAsState()
     val connected by vm.connected.collectAsState()
     val connecting by vm.connecting.collectAsState()
@@ -57,9 +59,9 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
     val catalogFetchedAt by vm.catalogFetchedAt.collectAsState()
 
     val status = when {
-        connected -> "ХОЛБОГДСОН"
-        connecting -> "ХОЛБОГДОЖ БАЙНА"
-        else -> "ХОЛБОГДООГҮЙ"
+        connected -> t("connected")
+        connecting -> t("connecting")
+        else -> t("disconnected")
     }
     val statusColor = when {
         connected -> Color(0xFF22A06B)
@@ -74,7 +76,7 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("A4 VPN", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("Хувийн холболтоо нэг товшилтоор удирдаарай", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("tagline"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Surface(shape = RoundedCornerShape(50), color = statusColor.copy(alpha = 0.13f)) {
                 Text(status, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp), color = statusColor, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
@@ -104,9 +106,9 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
                     else Icon(if (connected) Icons.Default.Lock else Icons.Default.LockOpen, contentDescription = null, modifier = Modifier.size(42.dp))
                     Text(
                         when {
-                            connecting -> "Түр хүлээнэ үү"
-                            connected -> "САЛГАХ"
-                            else -> "ХОЛБОГДОХ"
+                            connecting -> t("wait")
+                            connected -> t("disconnect")
+                            else -> t("connect")
                         },
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
@@ -124,20 +126,20 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Column {
-                        Text(if (connected) "Холболтын хугацаа" else "Төлөв", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(if (connected) duration else when { connecting -> "Сервертэй холбогдож байна"; else -> "Холболт эхлүүлэхэд бэлэн" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(if (connected) t("duration") else t("status"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (connected) duration else when { connecting -> t("connecting_server"); else -> t("ready") }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     }
                     if (connected) Icon(Icons.Default.CheckCircle, contentDescription = "Connected", tint = statusColor)
                     else if (!connecting) Icon(Icons.Default.CloudOff, contentDescription = "Disconnected", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (connected) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        MetricCard("↓ Таталт", downloadSpeed, Modifier.weight(1f))
-                        MetricCard("↑ Илгээлт", uploadSpeed, Modifier.weight(1f))
+                        MetricCard(t("download_speed"), downloadSpeed, Modifier.weight(1f))
+                        MetricCard(t("upload_speed"), uploadSpeed, Modifier.weight(1f))
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        MetricCard("Татсан", downloaded, Modifier.weight(1f))
-                        MetricCard("Илгээсэн", uploaded, Modifier.weight(1f))
+                        MetricCard(t("downloaded"), downloaded, Modifier.weight(1f))
+                        MetricCard(t("uploaded"), uploaded, Modifier.weight(1f))
                     }
                 }
             }
@@ -152,11 +154,11 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
         ) {
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f)) {
-                    Text("СОНГОСОН СЕРВЕР", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(selected?.name ?: "Сервер сонгох", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(selected?.let { "${it.protocol} · ${it.plan}" } ?: "Ашиглах config-оо сонгоно уу", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                    Text(t("selected_server"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(selected?.name ?: t("choose_server"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(selected?.let { "${it.protocol} · ${it.plan}" } ?: t("choose_config"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 }
-                Text("СОЛИХ  ›", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+                Text(t("change"), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -164,6 +166,7 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
 
     if (showServers) {
         ServerBottomSheet(
+            language = language,
             servers = servers,
             selected = selected,
             refreshing = refreshing,

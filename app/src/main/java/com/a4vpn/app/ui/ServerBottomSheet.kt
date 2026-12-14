@@ -32,6 +32,7 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ServerBottomSheet(
+    language: String,
     servers: List<Server>,
     selected: Server?,
     refreshing: Boolean,
@@ -41,6 +42,7 @@ fun ServerBottomSheet(
     choose: (Server) -> Unit,
     refresh: () -> Unit,
 ) {
+    val t: (String) -> String = { AppStrings.text(it, language) }
     val borderColor = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color.White else Color.Black
 
     ModalBottomSheet(onDismissRequest = { selected?.let(choose) }) {
@@ -54,23 +56,23 @@ fun ServerBottomSheet(
                     Modifier.fillMaxWidth().padding(start = 16.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("ဆာဗာ ရွေးချယ်ရန်", style = MaterialTheme.typography.titleLarge)
+                    Text(t("choose_server_title"), style = MaterialTheme.typography.titleLarge)
                     OutlinedButton(
                         onClick = refresh,
                         enabled = !refreshing,
                         shape = RoundedCornerShape(10.dp),
                         border = BorderStroke(1.dp, borderColor),
                     ) {
-                        Text(if (refreshing) "ရယူနေပါသည်..." else "ဆာဗာစာရင်း အသစ်ယူရန်")
+                        Text(if (refreshing) t("fetching") else t("refresh_servers"))
                     }
                 }
             }
             if (refreshing) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
             Text(
                 text = when (source) {
-                    ServerRepository.Source.REMOTE -> "အွန်လိုင်းစာရင်း"
-                    ServerRepository.Source.CACHE -> "ဖုန်းထဲသိမ်းထားသောစာရင်း"
-                    ServerRepository.Source.FALLBACK -> "မူလစာရင်း"
+                    ServerRepository.Source.REMOTE -> t("online_list")
+                    ServerRepository.Source.CACHE -> t("saved_list")
+                    ServerRepository.Source.FALLBACK -> t("default_list")
                 },
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
@@ -78,7 +80,7 @@ fun ServerBottomSheet(
             )
             if (fetchedAt > 0L) {
                 Text(
-                    "နောက်ဆုံးရယူချိန် ${SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(fetchedAt))}",
+                    "${t("last_fetched")}: ${SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(fetchedAt))}",
                     style = MaterialTheme.typography.bodySmall,
                 )
             }

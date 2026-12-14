@@ -10,9 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -27,6 +24,8 @@ import com.a4vpn.app.MainViewModel
 
 @Composable
 fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
+    val language by vm.language.collectAsState()
+    val t: (String) -> String = { AppStrings.text(it, language) }
     val servers by vm.servers.collectAsState()
     val selected by vm.selected.collectAsState()
     val refreshing by vm.refreshing.collectAsState()
@@ -35,11 +34,11 @@ fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
-                Text("Сервер / Config сонгох", style = MaterialTheme.typography.titleLarge)
-                Text("${servers.size} сервер боломжтой", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("select_server_title"), style = MaterialTheme.typography.titleLarge)
+                Text("${servers.size} ${t("available_servers")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             OutlinedButton(onClick = { vm.refresh(force = true) }, enabled = !refreshing) {
-                Text(if (refreshing) "Уншиж байна…" else "Шинэчлэх")
+                Text(if (refreshing) t("loading") else t("refresh"))
             }
         }
         message?.let { Text(it, modifier = Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall) }
@@ -62,10 +61,10 @@ fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
                             Text(server.name, style = MaterialTheme.typography.titleMedium)
                             Text("${server.protocol} · ${server.plan} · ${server.category}", style = MaterialTheme.typography.bodySmall)
                             if (!server.connectable || !server.enabled) {
-                                Text(server.validationError ?: "Энэ config одоогоор холбогдох боломжгүй", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                                Text(server.validationError ?: t("unavailable"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
                             }
                         }
-                        if (isSelected) Text("СОНГОСОН", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+                        if (isSelected) Text(t("selected"), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }

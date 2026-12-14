@@ -58,16 +58,7 @@ class SingBoxManager(
         }
         stopped.set(false)
         (context.applicationContext as A4Application).setupLibbox()
-        val preferences = context.getSharedPreferences(Constants.PREFS, Context.MODE_PRIVATE)
-        val allowedPackages = if (preferences.getBoolean(Constants.PROXY_ALL_APPS, true)) {
-            null
-        } else {
-            preferences.getStringSet(Constants.PROXY_PACKAGES, emptySet()).orEmpty().toSet()
-        }
-        check(allowedPackages == null || allowedPackages.isNotEmpty()) {
-            "Сонгосон апп алга байна. VPN-д оруулах апп-аа эхлээд сонгоно уу."
-        }
-        val platform = PlatformBridge(vpn, allowedPackages) { fd ->
+        val platform = PlatformBridge(vpn) { fd ->
             vpnInterface = fd
         }
         val sanitizedOutbound = JSONObject(outbound.toString()).apply {
@@ -283,7 +274,6 @@ class SingBoxManager(
 
 private class PlatformBridge(
     private val vpn: VpnService,
-    private val allowedPackages: Set<String>?,
     private val saved: (ParcelFileDescriptor) -> Unit,
 ) : PlatformInterface {
     private val tunEstablished = CountDownLatch(1)
@@ -376,9 +366,6 @@ private class PlatformBridge(
             LogStore.add("Android TUN route ချိတ်ပြီးပါပြီ — ${routeCount} IPv4 routes, DNS configured ($dnsCount), IPv6 disabled=${Constants.DISABLE_IPV6}")
         } else {
             LogStore.add("sing-box TunOptions.autoRoute=false — Android default routes မထည့်ပါ")
-        }
-        allowedPackages?.forEach { packageName ->
-            builder.addAllowedApplication(packageName)
         }
         val descriptor = builder.establish() ?: error("TUN ဖန်တီး၍ မရပါ")
         saved(descriptor)

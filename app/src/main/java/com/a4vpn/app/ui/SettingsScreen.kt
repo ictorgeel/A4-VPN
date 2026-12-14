@@ -23,13 +23,12 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -42,26 +41,14 @@ private const val TELEGRAM_USERNAME = "thantzin2002A"
 fun SettingsScreen(
     darkTheme: Boolean,
     onThemeChanged: (Boolean) -> Unit,
-    proxyAllApps: Boolean,
-    proxyPackages: Set<String>,
-    onProxyAllAppsChanged: (Boolean) -> Unit,
-    onProxyPackageToggle: (String) -> Unit,
+    language: String,
+    onLanguageChanged: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val t: (String) -> String = { AppStrings.text(it, language) }
     val deviceId = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
-        ?.takeIf { it.isNotBlank() } ?: "မရရှိနိုင်ပါ"
-    val launchableApps = remember(context) {
-        val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        context.packageManager.queryIntentActivities(launcherIntent, 0)
-            .mapNotNull { result ->
-                val packageName = result.activityInfo?.packageName ?: return@mapNotNull null
-                if (packageName == context.packageName) return@mapNotNull null
-                packageName to result.loadLabel(context.packageManager).toString()
-            }
-            .distinctBy { it.first }
-            .sortedBy { it.second.lowercase() }
-    }
+        ?.takeIf { it.isNotBlank() } ?: t("unavailable_value")
 
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -69,19 +56,19 @@ fun SettingsScreen(
     ) {
         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Device ID", style = MaterialTheme.typography.titleMedium)
+                Text(t("device_id"), style = MaterialTheme.typography.titleMedium)
                 Text(deviceId, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Button(
                     onClick = {
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(ClipData.newPlainText("Device ID", deviceId))
-                        Toast.makeText(context, "Device ID ကို ကူးယူပြီးပါပြီ", Toast.LENGTH_SHORT).show()
+                        clipboard.setPrimaryClip(ClipData.newPlainText(t("device_id"), deviceId))
+                        Toast.makeText(context, t("copied_device"), Toast.LENGTH_SHORT).show()
                     },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(8.dp))
-                    Text("Device ID ကူးယူရန်")
+                    Text(t("copy_device"))
                 }
             }
         }
@@ -92,43 +79,27 @@ fun SettingsScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("နေ့ / ည အပြင်အဆင်", style = MaterialTheme.typography.titleMedium)
-                    Text(if (darkTheme) "Dark mode" else "Light mode", style = MaterialTheme.typography.bodyMedium)
+                    Text(t("appearance"), style = MaterialTheme.typography.titleMedium)
+                    Text(if (darkTheme) t("dark_mode") else t("light_mode"), style = MaterialTheme.typography.bodyMedium)
                 }
                 Switch(checked = darkTheme, onCheckedChange = onThemeChanged)
             }
         }
 
         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("App proxy / routing", style = MaterialTheme.typography.titleMedium)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Route all apps through VPN")
-                        Text(if (proxyAllApps) "All apps" else "Selected apps only", style = MaterialTheme.typography.bodySmall)
-                    }
-                    Switch(
-                        checked = proxyAllApps,
-                        onCheckedChange = { enabled ->
-                            if (enabled || proxyPackages.isNotEmpty()) onProxyAllAppsChanged(enabled)
-                        },
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(t("language_setting"), style = MaterialTheme.typography.titleMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FilterChip(
+                        selected = language == "my",
+                        onClick = { onLanguageChanged("my") },
+                        label = { Text("မြန်မာ") },
                     )
-                }
-                Text("Select apps for selected-app mode. Changes apply on the next connection.", style = MaterialTheme.typography.bodySmall)
-                if (proxyPackages.isEmpty()) {
-                    Text("Choose at least one app before turning off all-app routing.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-                launchableApps.forEach { (packageName, label) ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clickable { onProxyPackageToggle(packageName) },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(checked = packageName in proxyPackages, onCheckedChange = { onProxyPackageToggle(packageName) })
-                        Column {
-                            Text(label, style = MaterialTheme.typography.bodyMedium)
-                            Text(packageName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
+                    FilterChip(
+                        selected = language == "en",
+                        onClick = { onLanguageChanged("en") },
+                        label = { Text("English") },
+                    )
                 }
             }
         }
@@ -144,8 +115,8 @@ fun SettingsScreen(
                 Icon(Icons.Default.Send, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.size(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("ဆက်သွယ်ရန်", style = MaterialTheme.typography.titleMedium)
-                    Text("Telegram မှတစ်ဆင့် ဆက်သွယ်ရန်", style = MaterialTheme.typography.bodyMedium)
+                    Text(t("contact"), style = MaterialTheme.typography.titleMedium)
+                    Text(t("contact_telegram"), style = MaterialTheme.typography.bodyMedium)
                 }
                 Text("›", style = MaterialTheme.typography.headlineSmall)
             }
