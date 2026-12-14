@@ -1,8 +1,10 @@
 package com.a4vpn.app.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,115 +14,152 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.LinkOff
-import androidx.compose.material.icons.filled.VpnKey
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.a4vpn.app.MainViewModel
-import kotlinx.coroutines.delay
+import com.a4vpn.app.model.Server
+import kotlinx.coroutines.flow.MutableStateFlow
 
 @Composable
 fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
     val selected by vm.selected.collectAsState()
     val connected by vm.connected.collectAsState()
+    val connecting by vm.connecting.collectAsState()
     val connectionError by vm.connectionError.collectAsState()
     val servers by vm.servers.collectAsState()
     val duration by vm.duration.collectAsState()
-    val speed by vm.speed.collectAsState()
+    val downloadSpeed by vm.downloadSpeed.collectAsState()
+    val uploadSpeed by vm.uploadSpeed.collectAsState()
+    val downloaded by vm.downloaded.collectAsState()
+    val uploaded by vm.uploaded.collectAsState()
     val showServers by vm.showServers.collectAsState()
     val refreshing by vm.refreshing.collectAsState()
     val catalogMessage by vm.catalogMessage.collectAsState()
     val catalogSource by vm.catalogSource.collectAsState()
     val catalogFetchedAt by vm.catalogFetchedAt.collectAsState()
-    val borderColor = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color.White else Color.Black
-    var badgeText by remember { mutableStateOf<String?>(null) }
-    var previousConnectionState by remember { mutableStateOf<Boolean?>(null) }
 
-    LaunchedEffect(connected) {
-        val previous = previousConnectionState
-        previousConnectionState = connected
-        if (previous != null) {
-            badgeText = if (connected) "✓ ချိတ်ဆက်ပြီးပါပြီ" else "✓ ဖြုတ်ပြီးပါပြီ"
-            delay(2_500)
-            badgeText = null
-        }
+    val status = when {
+        connected -> "ХОЛБОГДСОН"
+        connecting -> "ХОЛБОГДОЖ БАЙНА"
+        else -> "ХОЛБОГДООГҮЙ"
+    }
+    val statusColor = when {
+        connected -> Color(0xFF22A06B)
+        connecting -> MaterialTheme.colorScheme.tertiary
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
-    Box(modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Spacer(Modifier.height(40.dp))
-            Text(
-                if (connected) "ချိတ်ဆက်ပြီးပါပြီ" else "ချိတ်ဆက်ထားခြင်း မရှိပါ",
-                style = MaterialTheme.typography.headlineSmall,
-            )
-            if (!connectionError.isNullOrBlank()) {
-                Text(
-                    connectionError!!,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(top = 10.dp),
-                )
+    Column(
+        modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("A4 VPN", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text("Хувийн холболтоо нэг товшилтоор удирдаарай", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Spacer(Modifier.height(38.dp))
-            Button(onClick = onConnect, shape = CircleShape, modifier = Modifier.size(190.dp)) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(if (connected) Icons.Default.LinkOff else Icons.Default.VpnKey, null, Modifier.size(48.dp))
-                    Text(if (connected) "ဖြုတ်ရန်" else "ချိတ်ဆက်ရန်")
-                }
+            Surface(shape = RoundedCornerShape(50), color = statusColor.copy(alpha = 0.13f)) {
+                Text(status, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp), color = statusColor, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
             }
-            Spacer(Modifier.height(28.dp))
-            Text(speed)
-            Text("ကြာချိန် $duration")
-            Spacer(Modifier.weight(1f))
-            Card(
-                onClick = { vm.showServers.value = true },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, borderColor),
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Box(contentAlignment = Alignment.Center) {
+            Surface(
+                modifier = Modifier.size(224.dp),
+                shape = CircleShape,
+                color = when {
+                    connected -> Color(0xFF22A06B).copy(alpha = 0.12f)
+                    connecting -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f)
+                    else -> MaterialTheme.colorScheme.surfaceVariant
+                },
+                border = BorderStroke(1.dp, statusColor.copy(alpha = 0.24f)),
+            ) {}
+            Button(
+                onClick = onConnect,
+                enabled = !connecting,
+                modifier = Modifier.size(174.dp),
+                shape = CircleShape,
             ) {
-                Column(Modifier.padding(18.dp)) {
-                    Text(selected?.name ?: "ဆာဗာ ရွေးချယ်ရန်", style = MaterialTheme.typography.titleMedium)
-                    Text(selected?.protocol ?: "", color = MaterialTheme.colorScheme.primary)
-                    Text("ဆာဗာ ရွေးချယ်ရန်")
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (connecting) CircularProgressIndicator(modifier = Modifier.size(42.dp), strokeWidth = 3.dp)
+                    else Icon(if (connected) Icons.Default.Lock else Icons.Default.LockOpen, contentDescription = null, modifier = Modifier.size(42.dp))
+                    Text(
+                        when {
+                            connecting -> "Түр хүлээнэ үү"
+                            connected -> "САЛГАХ"
+                            else -> "ХОЛБОГДОХ"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
                 }
             }
         }
 
-        if (badgeText != null) {
-            Surface(
-                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 20.dp),
-                shape = RoundedCornerShape(50),
-                color = if (connected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
-                tonalElevation = 6.dp,
-            ) {
-                RowWithConnectionLabel(
-                    text = badgeText!!,
-                    contentColor = if (connected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer,
-                )
+        if (!connectionError.isNullOrBlank()) {
+            Text(connectionError.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column {
+                        Text(if (connected) "Холболтын хугацаа" else "Төлөв", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (connected) duration else when { connecting -> "Сервертэй холбогдож байна"; else -> "Холболт эхлүүлэхэд бэлэн" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                    if (connected) Icon(Icons.Default.CheckCircle, contentDescription = "Connected", tint = statusColor)
+                    else if (!connecting) Icon(Icons.Default.CloudOff, contentDescription = "Disconnected", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (connected) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        MetricCard("↓ Таталт", downloadSpeed, Modifier.weight(1f))
+                        MetricCard("↑ Илгээлт", uploadSpeed, Modifier.weight(1f))
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        MetricCard("Татсан", downloaded, Modifier.weight(1f))
+                        MetricCard("Илгээсэн", uploaded, Modifier.weight(1f))
+                    }
+                }
             }
         }
+
+        Spacer(Modifier.height(14.dp))
+        Card(
+            onClick = { vm.showServers.value = true },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        ) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.weight(1f)) {
+                    Text("СОНГОСОН СЕРВЕР", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(selected?.name ?: "Сервер сонгох", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(selected?.let { "${it.protocol} · ${it.plan}" } ?: "Ашиглах config-оо сонгоно уу", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                }
+                Text("СОЛИХ  ›", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+            }
+        }
+        Spacer(Modifier.height(8.dp))
     }
 
     if (showServers) {
@@ -138,13 +177,11 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
 }
 
 @Composable
-private fun RowWithConnectionLabel(text: String, contentColor: androidx.compose.ui.graphics.Color) {
-    androidx.compose.foundation.layout.Row(
-        modifier = Modifier.padding(horizontal = 18.dp, vertical = 11.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Default.Check, contentDescription = null, tint = contentColor)
-        Text(text, color = contentColor)
+private fun MetricCard(label: String, value: String, modifier: Modifier = Modifier) {
+    Surface(modifier, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        }
     }
 }

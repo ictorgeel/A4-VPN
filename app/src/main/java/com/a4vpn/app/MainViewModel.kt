@@ -25,12 +25,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val servers = MutableStateFlow<List<Server>>(emptyList())
     val selected = MutableStateFlow<Server?>(null)
     val connected = MutableStateFlow(false)
+    val connecting = MutableStateFlow(false)
     val connectionError = MutableStateFlow<String?>(null)
     val darkTheme = MutableStateFlow(preferences.getBoolean(Constants.DARK_THEME, false))
+    val proxyAllApps = MutableStateFlow(preferences.getBoolean(Constants.PROXY_ALL_APPS, true))
+    val proxyPackages = MutableStateFlow(preferences.getStringSet(Constants.PROXY_PACKAGES, emptySet()).orEmpty().toSet())
     val showServers = MutableStateFlow(false)
     val logs = LogStore.lines
     val duration = MutableStateFlow("00:00:00")
     val speed = MutableStateFlow("ဒေါင်းလုပ် —    အပ်လုဒ် —")
+    val downloadSpeed = MutableStateFlow("—")
+    val uploadSpeed = MutableStateFlow("—")
+    val downloaded = MutableStateFlow("—")
+    val uploaded = MutableStateFlow("—")
     val refreshing = MutableStateFlow(false)
     val catalogMessage = MutableStateFlow<String?>(null)
     val catalogSource = MutableStateFlow(ServerRepository.Source.FALLBACK)
@@ -42,8 +49,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == Constants.ACTION_VPN_STATE) {
                 connected.value = intent.getBooleanExtra(Constants.EXTRA_VPN_CONNECTED, false)
+                connecting.value = false
                 connectionError.value = intent.getStringExtra(Constants.EXTRA_VPN_ERROR).orEmpty().ifBlank { null }
-                if (connected.value) startedAt = System.currentTimeMillis()
+                if (connected.value) {
+                    startedAt = System.currentTimeMillis()
+                    downloadSpeed.value = "0 B/s"
+                    uploadSpeed.value = "0 B/s"
+                }
             }
         }
     }
@@ -59,6 +71,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             var lastRx = 0L
             var lastTx = 0L
+            var sessionRx = -1L
+            var sessionTx = -1L
             while (true) {
                 if (connected.value) {
                     val now = System.currentTimeMillis()
@@ -66,16 +80,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     duration.value = String.format("%02d:%02d:%02d", seconds / 3600, (seconds % 3600) / 60, seconds % 60)
                     val rx = TrafficStats.getTotalRxBytes()
                     val tx = TrafficStats.getTotalTxBytes()
-                    if (lastRx > 0) {
-                        speed.value = "ဒေါင်းလုပ် ${((rx - lastRx) / 1024).coerceAtLeast(0)} KB/s    အပ်လုဒ် ${((tx - lastTx) / 1024).coerceAtLeast(0)} KB/s"
+                    if (rx >= 0 && tx >= 0) {
+                        if (sessionRx < 0 || sessionTx < 0) {
+                            sessionRx = rx
+                            sessionTx = tx
+                        }
+                        if (lastRx > 0 && lastTx > 0) {
+                            val rxRate = formatBytes((rx - lastRx).coerceAtLeast(0))
+                            val txRate = formatBytes((tx - lastTx).coerceAtLeast(0))
+                            downloadSpeed.value = "$rxRate/s"
+                            uploadSpeed.value = "$txRate/s"
+                            speed.value = "Д таталт $rxRate/s    ↑ илгээлт $txRate/s"
+                        }
+                        downloaded.value = formatBytes((rx - sessionRx).coerceAtLeast(0))
+                        uploaded.value = formatBytes((tx - sessionTx).coerceAtLeast(0))
                     }
                     lastRx = rx
                     lastTx = tx
                 } else {
                     duration.value = "00:00:00"
                     speed.value = "ဒေါင်းလုပ် —    အပ်လုဒ် —"
+                    downloadSpeed.value = "—"
+                    uploadSpeed.value = "—"
+                    downloaded.value = "—"
+                    uploaded.value = "—"
                     lastRx = 0L
                     lastTx = 0L
+                    sessionRx = -1L
+                    sessionTx = -1L
                 }
                 delay(1000)
             }
@@ -129,12 +161,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         if (connected.value) {
+            connecting.value = false
             getApplication<Application>().startService(
                 Intent(getApplication(), A4VpnService::class.java).setAction(Constants.ACTION_DISCONNECT),
             )
             connected.value = false
         } else {
+            if (connecting.value) return
             connectionError.value = null
+            if (!proxyAllApps.value && proxyPackages.value.isEmpty()) {
+                connectionError.value = "VPN-д оруулах апп-аа Settings хэсгээс сонгоно уу."
+                return
+            }
             if (!server.enabled || !server.connectable) {
                 connectionError.value = server.validationError ?: if (server.outbound.optString("type") == "dnstt") {
                     "DNSTT ချိတ်ဆက်ရန် dnstt-client/local SOCKS forwarding မပါဝင်သေးပါ။"
@@ -143,8 +181,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 return
             }
+            connecting.value = true
             A4VpnService.ServerJsonHolder.server = server
-            ContextCompat.startForegroundService(getApplication(), Intent(getApplication(), A4VpnService::class.java))
+            runCatching { ContextCompat.startForegroundService(getApplication(), Intent(getApplication(), A4VpnService::class.java)) }
+                .onFailure { error ->
+                    connecting.value = false
+                    connectionError.value = error.message ?: "VPN service start failed"
+                }
         }
     }
 
@@ -153,6 +196,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setDarkTheme(enabled: Boolean) {
         darkTheme.value = enabled
         preferences.edit().putBoolean(Constants.DARK_THEME, enabled).apply()
+    }
+
+    fun setProxyAllApps(enabled: Boolean) {
+        proxyAllApps.value = enabled
+        preferences.edit().putBoolean(Constants.PROXY_ALL_APPS, enabled).apply()
+    }
+
+    fun toggleProxyPackage(packageName: String) {
+        val updated = proxyPackages.value.toMutableSet().apply {
+            if (!add(packageName)) remove(packageName)
+        }
+        proxyPackages.value = updated
+        preferences.edit().putStringSet(Constants.PROXY_PACKAGES, updated).apply()
     }
 
     fun setGithubToken(token: String) {
@@ -164,5 +220,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() {
         getApplication<Application>().unregisterReceiver(vpnStateReceiver)
         super.onCleared()
+    }
+
+    private fun formatBytes(bytes: Long): String = when {
+        bytes < 1024 -> "$bytes B"
+        bytes < 1024 * 1024 -> "${bytes / 1024} KB"
+        bytes < 1024L * 1024 * 1024 -> String.format("%.1f MB", bytes / (1024.0 * 1024))
+        else -> String.format("%.2f GB", bytes / (1024.0 * 1024 * 1024))
     }
 }
