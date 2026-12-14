@@ -1,5 +1,6 @@
 package com.a4vpn.admin.ui
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,14 +26,11 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -68,25 +66,21 @@ import com.a4vpn.admin.model.ServerDraft
 fun AdminApp(vm: AdminViewModel) {
     val state by vm.state.collectAsState()
     var tab by remember { mutableStateOf(if (state.token.isBlank()) 0 else 1) }
-    var showEditor by remember { mutableStateOf(false) }
-    if (state.editingIndex != null) showEditor = true
-    if (!showEditor) {
-        Scaffold(topBar = { TopAppBar(title = { Text(if (tab == 0) "A4 Admin · GitHub Auth" else "A4 Admin · Servers") }) }, bottomBar = {
+    Scaffold(
+        topBar = { TopAppBar(title = { Text(if (tab == 0) "A4 Admin · GitHub Auth" else "A4 Admin · Configs") }) },
+        bottomBar = {
             NavigationBar {
                 NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Default.Settings, null) }, label = { Text("Settings") })
-                NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.Default.Lock, null) }, label = { Text("Servers") })
+                NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.Default.Lock, null) }, label = { Text("Configs") })
             }
-        }) { padding ->
-            Column(Modifier.padding(padding).fillMaxSize()) {
-                if (state.busy) CircularProgressIndicator(Modifier.padding(16.dp))
-                state.error?.let { Text("Error: $it", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) }
-                state.message?.let { Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) }
-                if (tab == 0) SettingsScreen(vm, state.settings, state.token)
-                else ServersScreen(vm, state)
-            }
+        },
+    ) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            if (state.busy) CircularProgressIndicator(Modifier.padding(12.dp))
+            state.error?.let { Text("Error: $it", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) }
+            state.message?.let { Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) }
+            if (tab == 0) SettingsScreen(vm, state.settings, state.token) else ServersScreen(vm, state)
         }
-    } else {
-        ServerEditor(initial = vm.draftForEditor(), onCancel = { vm.closeEditor(); showEditor = false }, onSave = { vm.saveDraft(it); showEditor = false })
     }
 }
 
@@ -117,165 +111,256 @@ private fun SettingsScreen(vm: AdminViewModel, settings: RepoSettings, savedToke
 
 @Composable
 private fun ServersScreen(vm: AdminViewModel, state: AdminUiState) {
-    var selectedTab by remember { mutableStateOf(1) }
+    var mode by remember { mutableStateOf(0) }
     Column(Modifier.fillMaxSize()) {
-        TabRow(selectedTabIndex = selectedTab) {
-            Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("SSH") })
-            Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("JSON") })
+        TabRow(selectedTabIndex = mode) {
+            Tab(selected = mode == 0, onClick = { mode = 0 }, text = { Text("Form") })
+            Tab(selected = mode == 1, onClick = { mode = 1 }, text = { Text("JSON") })
         }
-        if (selectedTab == 0) {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("SSH Payload", style = MaterialTheme.typography.titleLarge)
-                OutlinedTextField(
-                    value = state.sshPayload,
-                    onValueChange = vm::updateSshPayload,
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Payload") },
-                    minLines = 5,
-                )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = vm::applySshPayload, enabled = state.document != null && !state.busy, modifier = Modifier.weight(1f)) { Text("Apply") }
-                    Button(onClick = vm::pushSshPayload, enabled = state.document != null && state.sha != null && !state.busy, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.Upload, null); Text(" Save & Push")
-                    }
-                }
-                if (state.document == null) Text("Load a4_config.json from Settings first.")
-            }
-        } else {
+        if (mode == 0) {
             Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = vm::refresh, enabled = !state.busy) { Icon(Icons.Default.Refresh, null); Text("Load") }
-                    OutlinedButton(onClick = vm::beginAdd, enabled = state.document != null && !state.busy) { Icon(Icons.Default.Add, null); Text("Server") }
+                    OutlinedButton(onClick = vm::beginAdd, enabled = state.document != null && !state.busy) { Icon(Icons.Default.Add, null); Text("Add server") }
                 }
-                OutlinedTextField(
-                    value = state.jsonText,
-                    onValueChange = vm::updateJsonText,
-                    modifier = Modifier.fillMaxWidth().height(220.dp),
-                    label = { Text("Config JSON") },
-                    minLines = 6,
-                    maxLines = 12,
-                )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(onClick = { vm.validateJson() }, enabled = state.jsonText.isNotBlank() && !state.busy, modifier = Modifier.weight(1f)) { Text("Validate") }
-                    OutlinedButton(onClick = { vm.applyJson() }, enabled = state.jsonText.isNotBlank() && !state.busy, modifier = Modifier.weight(1f)) { Text("Apply") }
-                    Button(onClick = vm::pushJson, enabled = state.sha != null && state.jsonText.isNotBlank() && !state.busy, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Upload, null); Text("Save & Push") }
-                }
-                if (state.document == null) Text("Load a4_config.json from Settings first.", modifier = Modifier.padding(8.dp))
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    itemsIndexed(state.servers) { index, server ->
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(10.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(server.tag.ifBlank { "Unnamed ${server.protocol}" }, style = MaterialTheme.typography.titleMedium)
-                                        Text(server.protocol, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
-                                        Text("${server.server}:${server.port} · ${if (server.enabled) "ACTIVE" else "DISABLED"}")
-                                        Text("${server.network} · TLS ${if (server.tls) "on" else "off"}", style = MaterialTheme.typography.bodySmall)
+                if (state.document == null) {
+                    Text("Load a4_config.json from Settings first.", modifier = Modifier.padding(12.dp))
+                } else if (state.editingIndex != null) {
+                    ServerEditor(
+                        initial = vm.draftForEditor(),
+                        onCancel = vm::closeEditor,
+                        onSave = vm::saveDraft,
+                    )
+                } else {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
+                        itemsIndexed(state.servers) { index, server ->
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(server.tag.ifBlank { if (server.protocol == "SSH") "SSH Payload" else "Unnamed ${server.protocol}" }, style = MaterialTheme.typography.titleMedium)
+                                            Text("${server.protocol} · ${server.server}:${server.port} · ${if (server.enabled) "ACTIVE" else "DISABLED"}", style = MaterialTheme.typography.bodySmall)
+                                            if (server.protocol != "SSH") Text("${server.network} · TLS ${if (server.tls) "on" else "off"}", style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        Switch(server.enabled, { vm.toggle(index) })
                                     }
-                                    Switch(server.enabled, { vm.toggle(index) })
-                                }
-                                Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                                    IconButton(enabled = index > 0, onClick = { vm.move(index, index - 1) }) { Icon(Icons.Default.ArrowUpward, "Move up") }
-                                    IconButton(enabled = index < state.servers.lastIndex, onClick = { vm.move(index, index + 1) }) { Icon(Icons.Default.ArrowDownward, "Move down") }
-                                    IconButton(onClick = { vm.beginEdit(index) }) { Icon(Icons.Default.Edit, "Edit") }
-                                    IconButton(onClick = { vm.delete(index) }) { Icon(Icons.Default.Delete, "Delete") }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                        IconButton(enabled = index > 0, onClick = { vm.move(index, index - 1) }) { Icon(Icons.Default.ArrowUpward, "Move up") }
+                                        IconButton(enabled = index < state.servers.lastIndex, onClick = { vm.move(index, index + 1) }) { Icon(Icons.Default.ArrowDownward, "Move down") }
+                                        IconButton(onClick = { vm.beginEdit(index) }) { Icon(Icons.Default.Edit, "Edit") }
+                                        IconButton(onClick = { vm.delete(index) }) { Icon(Icons.Default.Delete, "Delete") }
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
+        } else {
+            Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                OutlinedTextField(
+                    value = state.jsonText,
+                    onValueChange = vm::updateJsonText,
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    label = { Text("Config JSON") },
+                    minLines = 8,
+                )
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(onClick = { vm.validateJson() }, enabled = state.jsonText.isNotBlank() && !state.busy, modifier = Modifier.weight(1f)) { Text("Validate") }
+                    OutlinedButton(onClick = { vm.applyJson() }, enabled = state.jsonText.isNotBlank() && !state.busy, modifier = Modifier.weight(1f)) { Text("Apply") }
+                    Button(onClick = vm::pushJson, enabled = state.sha != null && state.jsonText.isNotBlank() && !state.busy, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Upload, null); Text("Save") }
+                }
+                if (state.document == null) Text("Load a4_config.json from Settings before applying or saving.", modifier = Modifier.padding(8.dp))
+            }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ServerEditor(initial: ServerDraft, onCancel: () -> Unit, onSave: (ServerDraft) -> Unit) {
     var form by remember(initial) { mutableStateOf(initial) }
-    var protocolMenu by remember { mutableStateOf(false) }
-    Scaffold(topBar = { TopAppBar(title = { Text("${form.protocol} Server") }, navigationIcon = { TextButton(onClick = onCancel) { Text("Cancel") } }, actions = { TextButton(onClick = { onSave(form) }) { Text("Done") } }) }) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Protocol / ချိတ်ဆက်မှုအမျိုးအစား", style = MaterialTheme.typography.titleLarge)
-            androidx.compose.foundation.layout.Box {
-                OutlinedButton(onClick = { protocolMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(form.protocol) }
-                DropdownMenu(expanded = protocolMenu, onDismissRequest = { protocolMenu = false }) {
-                    ServerDraft.protocols.forEach { protocol ->
-                        DropdownMenuItem(text = { Text(protocol) }, onClick = { form = form.copy(protocol = protocol); protocolMenu = false })
+    val protocols = ServerDraft.protocols
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 10.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(if (initial.protocol == "SSH" && initial.payload.isNotBlank()) "Edit server" else "Server configuration", style = MaterialTheme.typography.titleMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TextButton(onClick = onCancel) { Text("Cancel") }
+                Button(onClick = { onSave(form) }) { Text("Save") }
+            }
+        }
+        GroupTitle("Protocol")
+        ChipChoices("Protocol", form.protocol, protocols) { form = form.copy(protocol = it) }
+
+        if (form.protocol.equals("SSH", ignoreCase = true)) {
+            GroupTitle("SSH Payload")
+            OutlinedTextField(
+                value = form.payload,
+                onValueChange = { form = form.copy(payload = it) },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Payload") },
+                minLines = 4,
+            )
+            Text("Only the SSH payload is edited here.", style = MaterialTheme.typography.bodySmall)
+        } else {
+            GroupTitle("Server")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Field("Tag / name", form.tag, Modifier.weight(1f)) { form = form.copy(tag = it) }
+                Field("Host / address", form.server, Modifier.weight(1.35f)) { form = form.copy(server = it) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Field("Port", form.port, Modifier.weight(1f)) { form = form.copy(port = it) }
+                Column(Modifier.weight(1f)) { ChipChoices("Status", if (form.enabled) "Enabled" else "Disabled", listOf("Enabled", "Disabled")) { form = form.copy(enabled = it == "Enabled") } }
+            }
+            when (form.protocol) {
+                "VLESS", "Xray" -> {
+                    GroupTitle("Identity & transport")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Field("UUID", form.uuid, Modifier.weight(1.2f)) { form = form.copy(uuid = it) }
+                        Field("Flow", form.flow, Modifier.weight(1f)) { form = form.copy(flow = it) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Field("Encryption", form.encryption, Modifier.weight(1f)) { form = form.copy(encryption = it) }
+                        if (form.protocol == "Xray") Field("Xray security", form.security, Modifier.weight(1f)) { form = form.copy(security = it) }
+                    }
+                    TransportChips(form.network) { form = form.copy(network = it) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Field("Path", form.path, Modifier.weight(1f)) { form = form.copy(path = it) }
+                        Field("Host header", form.host, Modifier.weight(1f)) { form = form.copy(host = it) }
+                    }
+                }
+                "VMess" -> {
+                    GroupTitle("Identity & transport")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Field("UUID", form.uuid, Modifier.weight(1.2f)) { form = form.copy(uuid = it) }
+                        Field("Alter ID", form.alterId, Modifier.weight(1f)) { form = form.copy(alterId = it) }
+                        Field("Cipher / security", form.security, Modifier.weight(1f)) { form = form.copy(security = it, method = it) }
+                    }
+                    TransportChips(form.network) { form = form.copy(network = it) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Field("Path", form.path, Modifier.weight(1f)) { form = form.copy(path = it) }
+                        Field("Host header", form.host, Modifier.weight(1f)) { form = form.copy(host = it) }
+                    }
+                }
+                "Hysteria" -> {
+                    GroupTitle("Hysteria")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Field("Password", form.password, Modifier.weight(1f)) { form = form.copy(password = it) }
+                        Field("Obfs type", form.obfs, Modifier.weight(1f)) { form = form.copy(obfs = it) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Field("Obfs password", form.obfsPassword, Modifier.weight(1f)) { form = form.copy(obfsPassword = it) }
+                        Field("Server ports / hopping", form.serverPorts, Modifier.weight(1f)) { form = form.copy(serverPorts = it) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Field("Hop interval", form.hopInterval, Modifier.weight(1f)) { form = form.copy(hopInterval = it) }
+                        Field("Down Mbps", form.downMbps, Modifier.weight(1f)) { form = form.copy(downMbps = it) }
+                        Field("Up Mbps", form.upMbps, Modifier.weight(1f)) { form = form.copy(upMbps = it) }
+                    }
+                    Field("pinSHA256", form.pinSha256, Modifier.fillMaxWidth()) { form = form.copy(certificateFingerprint = it, pinSha256 = it) }
+                }
+                "Shadowsocks" -> {
+                    GroupTitle("Shadowsocks")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Field("Method / cipher", form.method, Modifier.weight(1f)) { form = form.copy(method = it) }
+                        Field("Password", form.password, Modifier.weight(1f)) { form = form.copy(password = it) }
+                    }
+                    TransportChips(form.network, options = listOf("tcp", "udp")) { form = form.copy(network = it) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Field("Plugin", form.plugin, Modifier.weight(1f)) { form = form.copy(plugin = it) }
+                        Field("Plugin options", form.pluginOptions, Modifier.weight(1f)) { form = form.copy(pluginOptions = it) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Field("Head type", form.headType, Modifier.weight(1f)) { form = form.copy(headType = it) }
+                        Field("HTTP host", form.httpHost, Modifier.weight(1f)) { form = form.copy(httpHost = it) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Field("Path", form.path, Modifier.weight(1f)) { form = form.copy(path = it) }
+                        Field("FinalMaskObject JSON", form.finalMaskJson, Modifier.weight(1f)) { form = form.copy(finalMaskJson = it) }
+                    }
+                }
+                "DNSTT" -> {
+                    GroupTitle("DNSTT")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Field("Nameserver / domain", form.nameserver, Modifier.weight(1f)) { form = form.copy(nameserver = it) }
+                        Field("Public key", form.publicKey, Modifier.weight(1f)) { form = form.copy(publicKey = it) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Field("Tunnel host", form.tunnelHost, Modifier.weight(1f)) { form = form.copy(tunnelHost = it) }
+                        Field("Tunnel port", form.tunnelPort, Modifier.weight(1f)) { form = form.copy(tunnelPort = it) }
                     }
                 }
             }
-            if (form.protocol == "SSH") {
-                OutlinedTextField(form.payload, { form = form.copy(payload = it) }, modifier = Modifier.fillMaxWidth(), label = { Text("Payload") }, minLines = 5)
-            } else {
-                Field("Tag / server name", form.tag) { form = form.copy(tag = it) }
-                Field("Server address / host", form.server) { form = form.copy(server = it) }
-                Field("Server port", form.port) { form = form.copy(port = it) }
-                when (form.protocol) {
-                "VLESS", "Xray" -> {
-                    Field("UUID", form.uuid) { form = form.copy(uuid = it) }
-                    Field("Flow (optional)", form.flow) { form = form.copy(flow = it) }
-                    Field("Encryption (metadata)", form.encryption) { form = form.copy(encryption = it) }
-                    Field("Xray security (optional)", form.security) { form = form.copy(security = it) }
-                    Field("Network (ws/tcp/grpc/httpupgrade/xhttp)", form.network) { form = form.copy(network = it) }
-                    Field("WebSocket / transport path", form.path) { form = form.copy(path = it) }
-                    Field("WebSocket host", form.host) { form = form.copy(host = it) }
+            if (form.protocol in setOf("VLESS", "Xray", "VMess", "Hysteria")) {
+                GroupTitle("TLS")
+                ChipChoices("TLS", if (form.tls) "On" else "Off", listOf("Off", "On")) { form = form.copy(tls = it == "On") }
+                if (form.tls) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Field("Server name / SNI", form.serverName, Modifier.weight(1f)) { form = form.copy(serverName = it) }
+                        Field("uTLS fingerprint", form.fingerprint, Modifier.weight(1f)) { form = form.copy(fingerprint = it) }
+                    }
+                    MultiChipChoices("ALPN", form.alpn, listOf("h2", "http/1.1", "h3", "h3-29")) { form = form.copy(alpn = it) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.weight(1f)) { ChipChoices("Allow insecure", if (form.allowInsecure) "Yes" else "No", listOf("No", "Yes")) { form = form.copy(allowInsecure = it == "Yes") } }
+                        Column(Modifier.weight(1f)) { ChipChoices("Fragment", if (form.fragment) "On" else "Off", listOf("Off", "On")) { form = form.copy(fragment = it == "On") } }
+                    }
+                    Field("Additional ALPN values", form.alpn.split(',').map(String::trim).filter { it !in listOf("h2", "http/1.1", "h3", "h3-29") }.joinToString(", "), Modifier.fillMaxWidth()) { extra ->
+                        val selected = form.alpn.split(',').map(String::trim).filter { it in listOf("h2", "http/1.1", "h3", "h3-29") }
+                        form = form.copy(alpn = (selected + extra.split(',').map(String::trim).filter(String::isNotBlank)).distinct().joinToString(","))
+                    }
+                    Field("ECH config list", form.echConfigList, Modifier.fillMaxWidth()) { form = form.copy(echConfigList = it) }
+                    Field("Peer certificate (PEM)", form.peerCertificate, Modifier.fillMaxWidth()) { form = form.copy(peerCertificate = it) }
+                    Field("Certificate public-key SHA256", form.certificateFingerprint, Modifier.fillMaxWidth()) { form = form.copy(certificateFingerprint = it, pinSha256 = it) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Field("SNI spoof value", form.sniSpoofing, Modifier.weight(1f)) { form = form.copy(sniSpoofing = it) }
+                        Field("SNI spoof method", form.spoofMethod, Modifier.weight(1f)) { form = form.copy(spoofMethod = it) }
+                    }
                 }
-                "VMess" -> {
-                    Field("UUID", form.uuid) { form = form.copy(uuid = it) }
-                    Field("Alter ID", form.alterId) { form = form.copy(alterId = it) }
-                    Field("Cipher / security", form.security) { form = form.copy(security = it, method = it) }
-                    Field("Transport / network", form.network) { form = form.copy(network = it) }
-                    Field("Transport path", form.path) { form = form.copy(path = it) }
-                    Field("Transport Host", form.host) { form = form.copy(host = it) }
-                }
-                "Hysteria" -> {
-                    Field("Password", form.password) { form = form.copy(password = it) }
-                    Field("Obfs type (optional)", form.obfs) { form = form.copy(obfs = it) }
-                    Field("Obfs password (optional)", form.obfsPassword) { form = form.copy(obfsPassword = it) }
-                    Field("Port hopping (e.g. 40000-50000)", form.serverPorts) { form = form.copy(serverPorts = it) }
-                    Field("Port hopping interval", form.hopInterval) { form = form.copy(hopInterval = it) }
-                    Field("Bandwidth down (Mbps)", form.downMbps) { form = form.copy(downMbps = it) }
-                    Field("Bandwidth up (Mbps)", form.upMbps) { form = form.copy(upMbps = it) }
-                    Field("pinSHA256 (comma-separated)", form.pinSha256) { form = form.copy(certificateFingerprint = it, pinSha256 = it) }
-                }
-                "Shadowsocks" -> {
-                    Field("Method / security", form.method) { form = form.copy(method = it) }
-                    Field("Password", form.password) { form = form.copy(password = it) }
-                    Field("Network (tcp/udp)", form.network) { form = form.copy(network = it) }
-                    Field("Plugin (optional)", form.plugin) { form = form.copy(plugin = it) }
-                    Field("Plugin options (optional)", form.pluginOptions) { form = form.copy(pluginOptions = it) }
-                    Field("Head type", form.headType) { form = form.copy(headType = it) }
-                    Field("HTTP host", form.httpHost) { form = form.copy(httpHost = it) }
-                    Field("Path", form.path) { form = form.copy(path = it) }
-                    Field("FinalMaskObject (raw JSON)", form.finalMaskJson) { form = form.copy(finalMaskJson = it) }
-                }
-                "DNSTT" -> {
-                    Field("Nameserver / domain", form.nameserver) { form = form.copy(nameserver = it) }
-                    Field("Public key", form.publicKey) { form = form.copy(publicKey = it) }
-                    Field("Tunnel host", form.tunnelHost) { form = form.copy(tunnelHost = it) }
-                    Field("Tunnel port", form.tunnelPort) { form = form.copy(tunnelPort = it) }
-                }
-                }
-                if (form.protocol in setOf("VLESS", "Xray", "VMess", "Hysteria")) {
-                    Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(form.tls, { form = form.copy(tls = it) }); Text("TLS enabled") }
-                    Field("TLS server_name / SNI", form.serverName) { form = form.copy(serverName = it) }
-                    Field("TLS uTLS fingerprint (optional)", form.fingerprint) { form = form.copy(fingerprint = it) }
-                    Field("ALPN (comma-separated)", form.alpn) { form = form.copy(alpn = it) }
-                    Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(form.allowInsecure, { form = form.copy(allowInsecure = it) }); Text("allowInsecure") }
-                    Field("ECH config list (comma-separated)", form.echConfigList) { form = form.copy(echConfigList = it) }
-                    Field("Peer certificate (PEM)", form.peerCertificate) { form = form.copy(peerCertificate = it) }
-                    Field("Certificate public-key SHA256", form.certificateFingerprint) { form = form.copy(certificateFingerprint = it, pinSha256 = it) }
-                    Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(form.fragment, { form = form.copy(fragment = it) }); Text("Fragment") }
-                    Field("SNI Spoofing value (experimental)", form.sniSpoofing) { form = form.copy(sniSpoofing = it) }
-                    Field("SNI Spoofing method", form.spoofMethod) { form = form.copy(spoofMethod = it) }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(form.enabled, { form = form.copy(enabled = it) }); Text("Enabled / အသုံးပြုမည်") }
             }
-            Button(onClick = { onSave(form) }, modifier = Modifier.fillMaxWidth()) { Text("Save server") }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onCancel) { Text("Cancel") }
+            Button(onClick = { onSave(form) }) { Text("Save configuration") }
         }
     }
 }
 
 @Composable
-private fun Field(label: String, value: String, onChange: (String) -> Unit) { OutlinedTextField(value, onChange, modifier = Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true) }
+private fun TransportChips(value: String, options: List<String> = listOf("tcp", "ws", "grpc", "httpupgrade", "xhttp"), onSelect: (String) -> Unit) {
+    ChipChoices("Transport / network", value, options, onSelect)
+}
+
+@Composable
+private fun ChipChoices(title: String, selected: String, options: List<String>, onSelect: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            options.forEach { option -> FilterChip(selected = selected.equals(option, ignoreCase = true), onClick = { onSelect(option) }, label = { Text(option) }) }
+        }
+    }
+}
+
+@Composable
+private fun MultiChipChoices(title: String, selectedCsv: String, options: List<String>, onChange: (String) -> Unit) {
+    val selected = selectedCsv.split(',').map(String::trim).filter(String::isNotBlank).toSet()
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            options.forEach { option ->
+                FilterChip(selected = option in selected, onClick = {
+                    val updated = if (option in selected) selected - option else selected + option
+                    onChange(updated.joinToString(","))
+                }, label = { Text(option) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun GroupTitle(title: String) {
+    Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 2.dp))
+}
+
+@Composable
+private fun Field(label: String, value: String, modifier: Modifier = Modifier.fillMaxWidth(), onChange: (String) -> Unit) {
+    OutlinedTextField(value, onChange, modifier = modifier, label = { Text(label) }, singleLine = true)
+}
