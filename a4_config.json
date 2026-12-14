@@ -59,6 +59,39 @@
       "method": "chacha20-ietf-poly1305",
       "cipher": "chacha20-ietf-poly1305",
       "password": "PWpjPo3tqhPN4yRZ"
+    },
+    {
+      "protocol": "VLESS",
+      "type": "vless",
+      "tag": "စင်ကာပူ",
+      "server": "170.114.45.229",
+      "server_port": 443,
+      "enabled": true,
+      "uuid": "4c451e6b-2761-4842-bedb-492a5ce02cc0",
+      "encryption": "none",
+      "tls": {
+        "server_name": "sgp.ooreedoo.click",
+        "insecure": false,
+        "alpn": [
+          "http\/1.1"
+        ],
+        "certificate_public_key_sha256": [
+          "cloudflare-ech.com+https:\/\/dns.alidns.com\/dns-query"
+        ],
+        "fragment": false,
+        "utls": {
+          "enabled": true,
+          "fingerprint": "chrome"
+        },
+        "enabled": true
+      },
+      "transport": {
+        "type": "ws",
+        "path": "\/api",
+        "headers": {
+          "Host": "sgp.ooreedoo.click"
+        }
+      }
     }
   ]
 }
