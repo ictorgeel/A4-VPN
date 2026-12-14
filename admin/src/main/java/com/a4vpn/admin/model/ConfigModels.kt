@@ -39,6 +39,7 @@ data class ServerDraft(
     val password: String = "",
     val username: String = "",
     val privateKey: String = "",
+    val payload: String = "",
     val plugin: String = "",
     val pluginOptions: String = "",
     val obfs: String = "",
@@ -121,6 +122,7 @@ data class ServerDraft(
                 password = o.optString("password"),
                 username = o.optString("user", o.optString("username")),
                 privateKey = o.optString("private_key"),
+                payload = item.optString("payload", o.optString("payload")),
                 plugin = o.optString("plugin"),
                 pluginOptions = o.optString("plugin_opts", o.optString("plugin_options")),
                 obfs = obfsObject?.optString("type") ?: o.optString("obfs"),
@@ -147,11 +149,34 @@ data class ServerDraft(
 class ConfigDocument private constructor(private val root: JSONObject, val serverKey: String) {
     private val array: JSONArray get() = root.getJSONArray(serverKey)
     val size: Int get() = array.length()
+    private val sshEntry: JSONObject?
+        get() = (0 until array.length()).asSequence()
+            .mapNotNull(array::optJSONObject)
+            .firstOrNull { it.optString("protocol").equals("SSH", true) || it.optString("type").equals("ssh", true) }
+
+    val sshPayload: String get() = root.optString("ssh_payload", sshEntry?.optString("payload", "").orEmpty())
+
+    fun setSshPayload(value: String) {
+        val entry = sshEntry
+        if (entry != null && !root.has("ssh_payload")) {
+            if (value.isBlank()) entry.remove("payload") else entry.put("payload", value)
+        } else {
+            if (value.isBlank()) root.remove("ssh_payload") else root.put("ssh_payload", value)
+        }
+    }
 
     fun draftAt(index: Int): ServerDraft = ServerDraft.fromJson(array.getJSONObject(index))
 
     fun upsert(index: Int?, draft: ServerDraft) {
         val target = if (index != null && index in 0 until array.length()) array.getJSONObject(index) else JSONObject()
+        if (draft.protocol == "SSH") {
+            target.put("protocol", "SSH")
+            target.put("type", "ssh")
+            putOrRemove(target, "payload", draft.payload)
+            listOf("tag", "name", "server", "host", "server_port", "port", "user", "username", "password", "private_key", "private_key_path", "private_key_passphrase", "tls", "transport").forEach(target::remove)
+            if (index == null || index !in 0 until array.length()) array.put(target)
+            return
+        }
         val type = when (draft.protocol) {
             "VMess" -> "vmess"
             "Hysteria" -> "hysteria2"

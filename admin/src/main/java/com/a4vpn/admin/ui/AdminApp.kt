@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -42,6 +43,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -57,6 +60,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.a4vpn.admin.AdminViewModel
+import com.a4vpn.admin.AdminUiState
 import com.a4vpn.admin.model.RepoSettings
 import com.a4vpn.admin.model.ServerDraft
 
@@ -79,7 +83,7 @@ fun AdminApp(vm: AdminViewModel) {
                 state.error?.let { Text("Error: $it", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) }
                 state.message?.let { Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) }
                 if (tab == 0) SettingsScreen(vm, state.settings, state.token)
-                else ServersScreen(vm, state.servers, state.document != null)
+                else ServersScreen(vm, state)
             }
         }
     } else {
@@ -113,32 +117,71 @@ private fun SettingsScreen(vm: AdminViewModel, settings: RepoSettings, savedToke
 }
 
 @Composable
-private fun ServersScreen(vm: AdminViewModel, servers: List<ServerDraft>, loaded: Boolean) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button(onClick = vm::refresh) { Icon(Icons.Default.Refresh, null); Text(" Refresh") }
-            Button(onClick = vm::push, enabled = loaded) { Icon(Icons.Default.Upload, null); Text(" Save & Push") }
-            IconButton(onClick = vm::beginAdd) { Icon(Icons.Default.Add, "Add VLESS") }
+private fun ServersScreen(vm: AdminViewModel, state: AdminUiState) {
+    var selectedTab by remember { mutableStateOf(1) }
+    Column(Modifier.fillMaxSize()) {
+        TabRow(selectedTabIndex = selectedTab) {
+            Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("SSH") })
+            Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("JSON") })
         }
-        if (!loaded) Text("Load a4_config.json from Settings first.", modifier = Modifier.padding(12.dp))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxSize()) {
-            itemsIndexed(servers) { index, server ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(10.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(server.tag.ifBlank { "Unnamed ${server.protocol}" }, style = MaterialTheme.typography.titleMedium)
-                                Text(server.protocol, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
-                                Text("${server.server}:${server.port} · ${if (server.enabled) "ACTIVE" else "DISABLED"}")
-                                Text("${server.network} · TLS ${if (server.tls) "on" else "off"}", style = MaterialTheme.typography.bodySmall)
+        if (selectedTab == 0) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("SSH Payload", style = MaterialTheme.typography.titleLarge)
+                OutlinedTextField(
+                    value = state.sshPayload,
+                    onValueChange = vm::updateSshPayload,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Payload") },
+                    minLines = 5,
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = vm::applySshPayload, enabled = state.document != null && !state.busy, modifier = Modifier.weight(1f)) { Text("Apply") }
+                    Button(onClick = vm::pushSshPayload, enabled = state.document != null && state.sha != null && !state.busy, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Default.Upload, null); Text(" Save & Push")
+                    }
+                }
+                if (state.document == null) Text("Load a4_config.json from Settings first.")
+            }
+        } else {
+            Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(onClick = vm::refresh, enabled = !state.busy) { Icon(Icons.Default.Refresh, null); Text("Load") }
+                    OutlinedButton(onClick = vm::beginAdd, enabled = state.document != null && !state.busy) { Icon(Icons.Default.Add, null); Text("Server") }
+                }
+                OutlinedTextField(
+                    value = state.jsonText,
+                    onValueChange = vm::updateJsonText,
+                    modifier = Modifier.fillMaxWidth().height(220.dp),
+                    label = { Text("Config JSON") },
+                    minLines = 6,
+                    maxLines = 12,
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(onClick = { vm.validateJson() }, enabled = state.jsonText.isNotBlank() && !state.busy, modifier = Modifier.weight(1f)) { Text("Validate") }
+                    OutlinedButton(onClick = { vm.applyJson() }, enabled = state.jsonText.isNotBlank() && !state.busy, modifier = Modifier.weight(1f)) { Text("Apply") }
+                    Button(onClick = vm::pushJson, enabled = state.sha != null && state.jsonText.isNotBlank() && !state.busy, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Upload, null); Text("Save & Push") }
+                }
+                if (state.document == null) Text("Load a4_config.json from Settings first.", modifier = Modifier.padding(8.dp))
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    itemsIndexed(state.servers) { index, server ->
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(10.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(server.tag.ifBlank { "Unnamed ${server.protocol}" }, style = MaterialTheme.typography.titleMedium)
+                                        Text(server.protocol, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+                                        Text("${server.server}:${server.port} · ${if (server.enabled) "ACTIVE" else "DISABLED"}")
+                                        Text("${server.network} · TLS ${if (server.tls) "on" else "off"}", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    Switch(server.enabled, { vm.toggle(index) })
+                                }
+                                Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                                    IconButton(enabled = index > 0, onClick = { vm.move(index, index - 1) }) { Icon(Icons.Default.ArrowUpward, "Move up") }
+                                    IconButton(enabled = index < state.servers.lastIndex, onClick = { vm.move(index, index + 1) }) { Icon(Icons.Default.ArrowDownward, "Move down") }
+                                    IconButton(onClick = { vm.beginEdit(index) }) { Icon(Icons.Default.Edit, "Edit") }
+                                    IconButton(onClick = { vm.delete(index) }) { Icon(Icons.Default.Delete, "Delete") }
+                                }
                             }
-                            Switch(server.enabled, { vm.toggle(index) })
-                        }
-                        Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                            IconButton(enabled = index > 0, onClick = { vm.move(index, index - 1) }) { Icon(Icons.Default.ArrowUpward, "Move up") }
-                            IconButton(enabled = index < servers.lastIndex, onClick = { vm.move(index, index + 1) }) { Icon(Icons.Default.ArrowDownward, "Move down") }
-                            IconButton(onClick = { vm.beginEdit(index) }) { Icon(Icons.Default.Edit, "Edit") }
-                            IconButton(onClick = { vm.delete(index) }) { Icon(Icons.Default.Delete, "Delete") }
                         }
                     }
                 }
@@ -163,10 +206,13 @@ private fun ServerEditor(initial: ServerDraft, onCancel: () -> Unit, onSave: (Se
                     }
                 }
             }
-            Field("Tag / server name", form.tag) { form = form.copy(tag = it) }
-            Field("Server address / host", form.server) { form = form.copy(server = it) }
-            Field("Server port", form.port) { form = form.copy(port = it) }
-            when (form.protocol) {
+            if (form.protocol == "SSH") {
+                OutlinedTextField(form.payload, { form = form.copy(payload = it) }, modifier = Modifier.fillMaxWidth(), label = { Text("Payload") }, minLines = 5)
+            } else {
+                Field("Tag / server name", form.tag) { form = form.copy(tag = it) }
+                Field("Server address / host", form.server) { form = form.copy(server = it) }
+                Field("Server port", form.port) { form = form.copy(port = it) }
+                when (form.protocol) {
                 "VLESS", "Xray" -> {
                     Field("UUID", form.uuid) { form = form.copy(uuid = it) }
                     Field("Flow (optional)", form.flow) { form = form.copy(flow = it) }
@@ -205,32 +251,28 @@ private fun ServerEditor(initial: ServerDraft, onCancel: () -> Unit, onSave: (Se
                     Field("Path", form.path) { form = form.copy(path = it) }
                     Field("FinalMaskObject (raw JSON)", form.finalMaskJson) { form = form.copy(finalMaskJson = it) }
                 }
-                "SSH" -> {
-                    Field("Username", form.username) { form = form.copy(username = it) }
-                    Field("Password (optional)", form.password) { form = form.copy(password = it) }
-                    Field("Private key (optional)", form.privateKey) { form = form.copy(privateKey = it) }
-                }
                 "DNSTT" -> {
                     Field("Nameserver / domain", form.nameserver) { form = form.copy(nameserver = it) }
                     Field("Public key", form.publicKey) { form = form.copy(publicKey = it) }
                     Field("Tunnel host", form.tunnelHost) { form = form.copy(tunnelHost = it) }
                     Field("Tunnel port", form.tunnelPort) { form = form.copy(tunnelPort = it) }
                 }
+                }
+                if (form.protocol in setOf("VLESS", "Xray", "VMess", "Hysteria")) {
+                    Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(form.tls, { form = form.copy(tls = it) }); Text("TLS enabled") }
+                    Field("TLS server_name / SNI", form.serverName) { form = form.copy(serverName = it) }
+                    Field("TLS uTLS fingerprint (optional)", form.fingerprint) { form = form.copy(fingerprint = it) }
+                    Field("ALPN (comma-separated)", form.alpn) { form = form.copy(alpn = it) }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(form.allowInsecure, { form = form.copy(allowInsecure = it) }); Text("allowInsecure") }
+                    Field("ECH config list (comma-separated)", form.echConfigList) { form = form.copy(echConfigList = it) }
+                    Field("Peer certificate (PEM)", form.peerCertificate) { form = form.copy(peerCertificate = it) }
+                    Field("Certificate public-key SHA256", form.certificateFingerprint) { form = form.copy(certificateFingerprint = it, pinSha256 = it) }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(form.fragment, { form = form.copy(fragment = it) }); Text("Fragment") }
+                    Field("SNI Spoofing value (experimental)", form.sniSpoofing) { form = form.copy(sniSpoofing = it) }
+                    Field("SNI Spoofing method", form.spoofMethod) { form = form.copy(spoofMethod = it) }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(form.enabled, { form = form.copy(enabled = it) }); Text("Enabled / အသုံးပြုမည်") }
             }
-            if (form.protocol in setOf("VLESS", "Xray", "VMess", "Hysteria")) {
-                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(form.tls, { form = form.copy(tls = it) }); Text("TLS enabled") }
-                Field("TLS server_name / SNI", form.serverName) { form = form.copy(serverName = it) }
-                Field("TLS uTLS fingerprint (optional)", form.fingerprint) { form = form.copy(fingerprint = it) }
-                Field("ALPN (comma-separated)", form.alpn) { form = form.copy(alpn = it) }
-                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(form.allowInsecure, { form = form.copy(allowInsecure = it) }); Text("allowInsecure") }
-                Field("ECH config list (comma-separated)", form.echConfigList) { form = form.copy(echConfigList = it) }
-                Field("Peer certificate (PEM)", form.peerCertificate) { form = form.copy(peerCertificate = it) }
-                Field("Certificate public-key SHA256", form.certificateFingerprint) { form = form.copy(certificateFingerprint = it, pinSha256 = it) }
-                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(form.fragment, { form = form.copy(fragment = it) }); Text("Fragment") }
-                Field("SNI Spoofing value (experimental)", form.sniSpoofing) { form = form.copy(sniSpoofing = it) }
-                Field("SNI Spoofing method", form.spoofMethod) { form = form.copy(spoofMethod = it) }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(form.enabled, { form = form.copy(enabled = it) }); Text("Enabled / အသုံးပြုမည်") }
             Button(onClick = { onSave(form) }, modifier = Modifier.fillMaxWidth()) { Text("Save server") }
         }
     }
