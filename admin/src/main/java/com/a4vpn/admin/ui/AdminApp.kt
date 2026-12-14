@@ -122,6 +122,7 @@ private fun ServersScreen(vm: AdminViewModel, state: AdminUiState) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = vm::refresh, enabled = !state.busy) { Icon(Icons.Default.Refresh, null); Text("Load") }
                     OutlinedButton(onClick = vm::beginAdd, enabled = state.document != null && !state.busy) { Icon(Icons.Default.Add, null); Text("Add server") }
+                    Button(onClick = vm::push, enabled = state.document != null && state.sha != null && state.editingIndex == null && !state.busy) { Icon(Icons.Default.Upload, null); Text("Save & Push") }
                 }
                 if (state.document == null) {
                     Text("Load a4_config.json from Settings first.", modifier = Modifier.padding(12.dp))
@@ -163,6 +164,7 @@ private fun ServersScreen(vm: AdminViewModel, state: AdminUiState) {
                     onValueChange = vm::updateJsonText,
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     label = { Text("Config JSON") },
+                    placeholder = { Text("Paste or type your JSON here") },
                     minLines = 8,
                 )
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -192,6 +194,23 @@ private fun ServerEditor(initial: ServerDraft, onCancel: () -> Unit, onSave: (Se
         ChipChoices("Protocol", form.protocol, protocols) { form = form.copy(protocol = it) }
 
         if (form.protocol.equals("SSH", ignoreCase = true)) {
+            GroupTitle("SSH connection")
+            Field("Tag / name", form.tag) { form = form.copy(tag = it) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Field("Host / address", form.server, Modifier.weight(1.3f)) { form = form.copy(server = it) }
+                Field("Port", form.port, Modifier.weight(0.7f)) { form = form.copy(port = it) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Field("Username", form.username, Modifier.weight(1f)) { form = form.copy(username = it) }
+                Field("Password", form.password, Modifier.weight(1f)) { form = form.copy(password = it) }
+            }
+            OutlinedTextField(
+                value = form.privateKey,
+                onValueChange = { form = form.copy(privateKey = it) },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Private key (optional)") },
+                minLines = 3,
+            )
             GroupTitle("SSH Payload")
             OutlinedTextField(
                 value = form.payload,
@@ -200,7 +219,6 @@ private fun ServerEditor(initial: ServerDraft, onCancel: () -> Unit, onSave: (Se
                 label = { Text("Payload") },
                 minLines = 4,
             )
-            Text("Only the SSH payload is edited here.", style = MaterialTheme.typography.bodySmall)
         } else {
             GroupTitle("Server")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

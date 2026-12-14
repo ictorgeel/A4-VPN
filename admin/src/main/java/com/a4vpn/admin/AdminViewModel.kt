@@ -63,7 +63,7 @@ class AdminViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun applyRemote(remote: RemoteConfig, message: String) {
         runCatching { ConfigDocument.parse(remote.text) }.onSuccess { doc ->
-            _state.value = _state.value.copy(document = doc, servers = (0 until doc.size).map(doc::draftAt), jsonText = doc.json(), sshPayload = doc.sshPayload, sha = remote.sha, busy = false, message = "$message (${doc.size} servers)", error = null)
+            _state.value = _state.value.copy(document = doc, servers = (0 until doc.size).map(doc::draftAt), jsonText = "", sshPayload = doc.sshPayload, sha = remote.sha, busy = false, message = "$message (${doc.size} servers)", error = null)
         }.onFailure { e -> _state.value = _state.value.copy(busy = false, error = e.message ?: "Invalid config JSON") }
     }
 
@@ -76,11 +76,11 @@ class AdminViewModel(app: Application) : AndroidViewModel(app) {
         val s = _state.value; val doc = s.document ?: return
         val index = s.editingIndex?.takeIf { it >= 0 }
         doc.upsert(index, draft)
-        _state.value = s.copy(servers = (0 until doc.size).map(doc::draftAt), jsonText = doc.json(), editingIndex = null, message = "Server draft updated", error = null)
+        _state.value = s.copy(servers = (0 until doc.size).map(doc::draftAt), editingIndex = null, message = "Server draft updated", error = null)
     }
-    fun delete(index: Int) { _state.value.document?.let { it.remove(index); _state.value = _state.value.copy(servers = (0 until it.size).map(it::draftAt), jsonText = it.json(), message = "Server deleted") } }
-    fun move(from: Int, to: Int) { _state.value.document?.let { it.move(from, to); _state.value = _state.value.copy(servers = (0 until it.size).map(it::draftAt), jsonText = it.json(), message = "Order updated") } }
-    fun toggle(index: Int) { _state.value.document?.let { val d = it.draftAt(index); it.upsert(index, d.copy(enabled = !d.enabled)); _state.value = _state.value.copy(servers = (0 until it.size).map(it::draftAt), jsonText = it.json(), message = "Server status updated") } }
+    fun delete(index: Int) { _state.value.document?.let { it.remove(index); _state.value = _state.value.copy(servers = (0 until it.size).map(it::draftAt), message = "Server deleted") } }
+    fun move(from: Int, to: Int) { _state.value.document?.let { it.move(from, to); _state.value = _state.value.copy(servers = (0 until it.size).map(it::draftAt), message = "Order updated") } }
+    fun toggle(index: Int) { _state.value.document?.let { val d = it.draftAt(index); it.upsert(index, d.copy(enabled = !d.enabled)); _state.value = _state.value.copy(servers = (0 until it.size).map(it::draftAt), message = "Server status updated") } }
 
     fun updateJsonText(value: String) { _state.value = _state.value.copy(jsonText = value, error = null, message = null) }
 
@@ -98,7 +98,7 @@ class AdminViewModel(app: Application) : AndroidViewModel(app) {
         val s = _state.value
         return runCatching { ConfigDocument.parse(s.jsonText) }.fold(
             onSuccess = { doc ->
-                _state.value = s.copy(document = doc, servers = (0 until doc.size).map(doc::draftAt), sshPayload = doc.sshPayload, jsonText = doc.json(), error = null, message = "JSON applied (${doc.size} servers)")
+                _state.value = s.copy(document = doc, servers = (0 until doc.size).map(doc::draftAt), sshPayload = doc.sshPayload, error = null, message = "JSON applied (${doc.size} servers)")
                 true
             },
             onFailure = { error ->
@@ -112,7 +112,7 @@ class AdminViewModel(app: Application) : AndroidViewModel(app) {
         val s = _state.value
         val doc = s.document ?: run { _state.value = s.copy(error = "Load the config before applying a payload"); return }
         doc.setSshPayload(s.sshPayload)
-        _state.value = s.copy(document = doc, jsonText = doc.json(), error = null, message = "SSH payload applied")
+        _state.value = s.copy(document = doc, error = null, message = "SSH payload applied")
     }
 
     fun pushSshPayload() {
@@ -141,10 +141,10 @@ class AdminViewModel(app: Application) : AndroidViewModel(app) {
         val s = _state.value
         val sha = s.sha
         if (sha == null) { _state.value = s.copy(error = "Load the config before saving"); return }
-        _state.value = s.copy(document = doc, servers = (0 until doc.size).map(doc::draftAt), jsonText = doc.json(), sshPayload = doc.sshPayload, busy = true, error = null, message = null)
+        _state.value = s.copy(document = doc, servers = (0 until doc.size).map(doc::draftAt), sshPayload = doc.sshPayload, busy = true, error = null, message = null)
         viewModelScope.launch {
             runCatching { api.push(s.settings, s.token, sha, doc.json()) }.onSuccess { saved ->
-                _state.value = _state.value.copy(busy = false, document = doc, servers = (0 until doc.size).map(doc::draftAt), jsonText = doc.json(), sshPayload = doc.sshPayload, sha = saved.sha, message = "Saved and pushed to GitHub", error = null)
+                _state.value = _state.value.copy(busy = false, document = doc, servers = (0 until doc.size).map(doc::draftAt), sshPayload = doc.sshPayload, sha = saved.sha, message = "Saved and pushed to GitHub", error = null)
                 store.save(_state.value.settings, _state.value.token)
             }.onFailure { e ->
                 if (e is ConflictException) {

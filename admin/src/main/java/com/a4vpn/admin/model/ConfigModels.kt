@@ -85,8 +85,8 @@ data class ServerDraft(
             return ServerDraft(
                 protocol = resolvedProtocol,
                 tag = item.optString("tag", item.optString("name", item.optString("Name", o.optString("tag")))),
-                server = o.optString("server", item.optString("server")),
-                port = o.optString("server_port", o.optString("port", item.optString("port", "443"))),
+                server = o.optString("server", item.optString("server", item.optString("host"))),
+                port = o.optString("server_port", o.optString("port", item.optString("server_port", item.optString("port", if (resolvedProtocol == "SSH") "22" else "443")))),
                 uuid = o.optString("uuid"),
                 flow = o.optString("flow"),
                 encryption = o.optString("encryption", item.optString("encryption", "none")),
@@ -172,8 +172,15 @@ class ConfigDocument private constructor(private val root: JSONObject, val serve
         if (draft.protocol == "SSH") {
             target.put("protocol", "SSH")
             target.put("type", "ssh")
+            putOrRemove(target, "tag", draft.tag)
+            putOrRemove(target, "server", draft.server)
+            target.put("server_port", draft.port.trim().toIntOrNull() ?: 22)
+            putOrRemove(target, "user", draft.username)
+            putOrRemove(target, "password", draft.password)
+            putOrRemove(target, "private_key", draft.privateKey)
             putOrRemove(target, "payload", draft.payload)
-            listOf("tag", "name", "server", "host", "server_port", "port", "user", "username", "password", "private_key", "private_key_path", "private_key_passphrase", "tls", "transport").forEach(target::remove)
+            target.put("enabled", draft.enabled)
+            listOf("name", "host", "port", "username", "private_key_path", "private_key_passphrase", "tls", "transport").forEach(target::remove)
             if (index == null || index !in 0 until array.length()) array.put(target)
             return
         }
