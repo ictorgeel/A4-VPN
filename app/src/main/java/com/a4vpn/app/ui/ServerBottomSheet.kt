@@ -101,7 +101,7 @@ fun ServerBottomSheet(
                     ) {
                         ListItem(
                             headlineContent = { Text(server.name) },
-                            supportingContent = { Text("${server.protocol} • ${server.plan}") },
+                            supportingContent = { Text(server.plan) },
                             trailingContent = { if (server.id == selected?.id) Text("✓") },
                             modifier = Modifier.fillMaxWidth().clickable { choose(server) },
                         )

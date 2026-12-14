@@ -42,22 +42,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
     val language by vm.language.collectAsState()
     val t: (String) -> String = { AppStrings.text(it, language) }
-    val selected by vm.selected.collectAsState()
     val connected by vm.connected.collectAsState()
     val connecting by vm.connecting.collectAsState()
     val connectionError by vm.connectionError.collectAsState()
-    val servers by vm.servers.collectAsState()
     val duration by vm.duration.collectAsState()
     val downloadSpeed by vm.downloadSpeed.collectAsState()
     val uploadSpeed by vm.uploadSpeed.collectAsState()
     val downloaded by vm.downloaded.collectAsState()
     val uploaded by vm.uploaded.collectAsState()
-    val showServers by vm.showServers.collectAsState()
-    val refreshing by vm.refreshing.collectAsState()
-    val catalogMessage by vm.catalogMessage.collectAsState()
-    val catalogSource by vm.catalogSource.collectAsState()
-    val catalogFetchedAt by vm.catalogFetchedAt.collectAsState()
-
     val status = when {
         connected -> t("connected")
         connecting -> t("connecting")
@@ -145,37 +137,7 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
             }
         }
 
-        Spacer(Modifier.height(14.dp))
-        Card(
-            onClick = { vm.showServers.value = true },
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        ) {
-            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Column(Modifier.weight(1f)) {
-                    Text(t("selected_server"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(selected?.name ?: t("choose_server"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(selected?.let { "${it.protocol} · ${it.plan}" } ?: t("choose_config"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                }
-                Text(t("change"), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
-            }
-        }
         Spacer(Modifier.height(8.dp))
-    }
-
-    if (showServers) {
-        ServerBottomSheet(
-            language = language,
-            servers = servers,
-            selected = selected,
-            refreshing = refreshing,
-            message = catalogMessage,
-            source = catalogSource,
-            fetchedAt = catalogFetchedAt,
-            choose = { server -> vm.selected.value = server; vm.showServers.value = false },
-            refresh = { vm.refresh(force = true) },
-        )
     }
 }
 

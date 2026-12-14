@@ -35,7 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-private const val TELEGRAM_USERNAME = "thantzin2002A"
+private const val TELEGRAM_URL = "https://t.me/a4vpn_official"
 
 @Composable
 fun SettingsScreen(
@@ -125,8 +125,5 @@ fun SettingsScreen(
 }
 
 private fun openTelegram(context: Context) {
-    val telegram = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("tg://resolve?domain=$TELEGRAM_USERNAME"))
-    runCatching { context.startActivity(telegram) }.onFailure {
-        context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://t.me/$TELEGRAM_USERNAME")))
-    }
+    context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(TELEGRAM_URL)))
 }

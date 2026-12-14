@@ -59,7 +59,7 @@ fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(server.name, style = MaterialTheme.typography.titleMedium)
-                            Text("${server.protocol} · ${server.plan} · ${server.category}", style = MaterialTheme.typography.bodySmall)
+                            Text("${server.plan} · ${server.category}", style = MaterialTheme.typography.bodySmall)
                             if (!server.connectable || !server.enabled) {
                                 Text(server.validationError ?: t("unavailable"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
                             }
