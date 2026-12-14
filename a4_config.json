@@ -73,9 +73,7 @@
         "server_name": "sgp.ooreedoo.click",
         "insecure": false,
         "alpn": [
-          "http\/1.1"
-        ],
-        "certificate_public_key_sha256": [
+          "http\/1.1",
           "cloudflare-ech.com+https:\/\/dns.alidns.com\/dns-query"
         ],
         "fragment": false,
