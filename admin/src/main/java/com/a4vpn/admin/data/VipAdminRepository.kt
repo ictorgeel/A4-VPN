@@ -14,8 +14,9 @@ data class AdminDevicesResult(val summary: AdminDeviceSummary, val devices: List
 
 class VipAdminRepository {
     suspend fun devices(baseUrl: String, key: String): AdminDevicesResult = withContext(Dispatchers.IO) {
-        val connection = openConnection(baseUrl, key, "GET", "devices")
+        val connection = openConnection(baseUrl, key, "POST", "devices").apply { doOutput = true }
         try {
+            connection.outputStream.use { it.write("{}".toByteArray(Charsets.UTF_8)) }
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
