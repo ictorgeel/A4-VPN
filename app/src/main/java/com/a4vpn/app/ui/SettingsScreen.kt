@@ -94,7 +94,9 @@ fun SettingsScreen(
         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("VIP access", style = MaterialTheme.typography.titleMedium)
-                Text(if (vipActive) {
+                Text(if (vipChecking && !vipActive) {
+                    if (language == "en") "Checking VIP status…" else "VIP အခြေအနေ စစ်ဆေးနေသည်…"
+                } else if (vipActive) {
                     if (language == "en") "Active${vipExpiresAt?.let { " · expires $it" }.orEmpty()}" else "VIP အသုံးပြုခွင့် ရှိသည်${vipExpiresAt?.let { " · သက်တမ်းကုန်ချိန် $it" }.orEmpty()}"
                 } else vipMessage.ifBlank { if (language == "en") "Not active" else "VIP အသုံးပြုခွင့်မရှိပါ" }, color = if (vipActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(onClick = onRefreshVip, enabled = !vipChecking, modifier = Modifier.fillMaxWidth()) { Text(if (vipChecking) t("loading") else if (language == "en") "Check VIP status" else "VIP အခြေအနေစစ်ဆေးရန်") }

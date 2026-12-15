@@ -44,6 +44,7 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
     val t: (String) -> String = { AppStrings.text(it, language) }
     val connected by vm.connected.collectAsState()
     val connecting by vm.connecting.collectAsState()
+    val connectedServerName by vm.connectedServerName.collectAsState()
     val connectionError by vm.connectionError.collectAsState()
     val duration by vm.duration.collectAsState()
     val downloadSpeed by vm.downloadSpeed.collectAsState()
@@ -125,6 +126,10 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
                     else if (!connecting) Icon(Icons.Default.CloudOff, contentDescription = "Disconnected", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (connected) {
+                    Column(Modifier.fillMaxWidth()) {
+                        Text(if (language == "en") "Connected server" else "ချိတ်ဆက်ထားသော ဆာဗာ", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(connectedServerName.orEmpty().ifBlank { if (language == "en") "Connected" else "ချိတ်ဆက်ပြီး" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         MetricCard(t("download_speed"), downloadSpeed, Modifier.weight(1f))
                         MetricCard(t("upload_speed"), uploadSpeed, Modifier.weight(1f))

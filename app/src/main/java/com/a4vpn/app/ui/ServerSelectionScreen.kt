@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.a4vpn.app.MainViewModel
 
@@ -32,9 +34,13 @@ fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
     val t: (String) -> String = { AppStrings.text(it, language) }
     val servers by vm.servers.collectAsState()
     val selected by vm.selected.collectAsState()
+    val connected by vm.connected.collectAsState()
+    val connecting by vm.connecting.collectAsState()
+    val connectionError by vm.connectionError.collectAsState()
     val refreshing by vm.refreshing.collectAsState()
     val message by vm.catalogMessage.collectAsState()
     val vipActive by vm.vipActive.collectAsState()
+    val vipChecking by vm.vipChecking.collectAsState()
     val vipExpiresAt by vm.vipExpiresAt.collectAsState()
     var tierTab by remember { mutableIntStateOf(0) }
     val visibleServers = servers.filter { it.isVip == (tierTab == 1) }
@@ -50,17 +56,23 @@ fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = tierTab == 0, onClick = { tierTab = 0 }, label = { Text(if (language == "en") "Free" else "အခမဲ့") })
-            FilterChip(selected = tierTab == 1, onClick = { tierTab = 1 }, label = { Text("VIP") })
+            FilterChip(selected = tierTab == 0, onClick = { tierTab = 0 }, modifier = Modifier.weight(1f).height(56.dp), label = { Text(if (language == "en") "Free" else "အခမဲ့", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) })
+            FilterChip(selected = tierTab == 1, onClick = { tierTab = 1 }, modifier = Modifier.weight(1f).height(56.dp), label = { Text("VIP", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) })
         }
-        if (tierTab == 1) Text(if (vipActive) "VIP active${vipExpiresAt?.let { " · $it" }.orEmpty()}" else if (language == "en") "VIP locked · activate access to connect" else "VIP ပိတ်ထားသည် · အသုံးပြုခွင့်ဖွင့်ပါ", color = if (vipActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        if (connected || connecting) Text(if (language == "en") "Disconnect from the VPN before switching servers." else "ဆာဗာပြောင်းရန် VPN ကို အရင်ဖြုတ်ပါ။", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        if (tierTab == 1) Text(when {
+            vipActive -> "VIP active${vipExpiresAt?.let { " · $it" }.orEmpty()}"
+            vipChecking -> if (language == "en") "Checking VIP access…" else "VIP အသုံးပြုခွင့် စစ်ဆေးနေသည်…"
+            else -> if (language == "en") "VIP locked · activate access to connect" else "VIP ပိတ်ထားသည် · အသုံးပြုခွင့်ဖွင့်ပါ"
+        }, color = if (vipActive) MaterialTheme.colorScheme.primary else if (vipChecking) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        if (!connectionError.isNullOrBlank()) Text(connectionError.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         message?.let { Text(it, modifier = Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall) }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.padding(top = 10.dp)) {
             items(visibleServers, key = { it.id }) { server ->
                 val isSelected = server.id == selected?.id
-                val locked = server.isVip && !vipActive
+                val locked = server.isVip && !vipActive && !vipChecking
                 Card(
-                    modifier = Modifier.fillMaxWidth().clickable { vm.selectServer(server) },
+                    modifier = Modifier.fillMaxWidth().clickable(enabled = !connected && !connecting) { vm.selectServer(server) },
                     shape = RoundedCornerShape(18.dp),
                     colors = androidx.compose.material3.CardDefaults.cardColors(
                         containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,

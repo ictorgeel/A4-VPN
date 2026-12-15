@@ -28,6 +28,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val selected = MutableStateFlow<Server?>(null)
     val connected = MutableStateFlow(false)
     val connecting = MutableStateFlow(false)
+    val connectedServerName = MutableStateFlow<String?>(null)
     val connectionError = MutableStateFlow<String?>(null)
     val darkTheme = MutableStateFlow(preferences.getBoolean(Constants.DARK_THEME, false))
     val language = MutableStateFlow(preferences.getString(Constants.LANGUAGE, "my").orEmpty().takeIf { it == "en" || it == "my" } ?: "my")
@@ -55,6 +56,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (intent.action == Constants.ACTION_VPN_STATE) {
                 connected.value = intent.getBooleanExtra(Constants.EXTRA_VPN_CONNECTED, false)
                 connecting.value = false
+                connectedServerName.value = if (connected.value) selected.value?.name else null
                 connectionError.value = intent.getStringExtra(Constants.EXTRA_VPN_ERROR).orEmpty().ifBlank { null }
                 if (connected.value) {
                     startedAt = System.currentTimeMillis()
@@ -180,8 +182,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refreshVipStatus() {
         if (vipChecking.value) return
+        // Publish the loading state before launching the coroutine so the first
+        // rendered frame never looks like an authoritative inactive result.
+        vipChecking.value = true
         viewModelScope.launch {
-            vipChecking.value = true
             runCatching { vipRepository.check() }
                 .onSuccess { status ->
                     vipActive.value = status.active
@@ -202,8 +206,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun selectServer(server: Server) {
+        if (connecting.value || connected.value) {
+            connectionError.value = if (language.value == "en") "Disconnect from the VPN before switching servers." else "ဆာဗာပြောင်းရန် VPN ကို အရင်ဖြုတ်ပါ။"
+            return
+        }
         if (server.isVip && !vipActive.value) {
-            connectionError.value = if (language.value == "en") "VIP access is required. Verify your VIP status in Settings." else "VIP ဆာဗာအတွက် VIP အသုံးပြုခွင့်လိုအပ်ပါသည်။ ဆက်တင်တွင် စစ်ဆေးပါ။"
+            connectionError.value = if (vipChecking.value) {
+                if (language.value == "en") "Checking VIP access. Please wait." else "VIP အသုံးပြုခွင့် စစ်ဆေးနေသည်။ ခဏစောင့်ပါ။"
+            } else if (language.value == "en") "VIP access is required. Verify your VIP status in Settings." else "VIP ဆာဗာအတွက် VIP အသုံးပြုခွင့်လိုအပ်ပါသည်။ ဆက်တင်တွင် စစ်ဆေးပါ။"
             return
         }
         if (!server.enabled || !server.connectable) {
@@ -211,6 +221,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         selected.value = server
+        connectionError.value = null
     }
 
     fun toggle() {
@@ -220,6 +231,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (connected.value) {
             connecting.value = false
+            connectedServerName.value = null
             getApplication<Application>().startService(
                 Intent(getApplication(), A4VpnService::class.java).setAction(Constants.ACTION_DISCONNECT),
             )
