@@ -1,6 +1,7 @@
 package com.a4vpn.app.data
 
 import android.content.Context
+import android.os.Build
 import android.provider.Settings
 import com.a4vpn.app.Constants
 import kotlinx.coroutines.Dispatchers
@@ -13,7 +14,7 @@ import java.net.URL
  data class VipStatus(val status: String, val active: Boolean, val expiresAt: String?)
 
 class VipEntitlementRepository(private val context: Context) {
-    suspend fun check(): VipStatus = withContext(Dispatchers.IO) {
+    suspend fun check(selectedServerId: String? = null, selectedServerName: String? = null, connectedServerId: String? = null, connectedServerName: String? = null, isConnected: Boolean = false): VipStatus = withContext(Dispatchers.IO) {
         val base = Constants.VIP_API_BASE_URL.trim().trimEnd('/')
         if (!base.startsWith("https://")) throw IOException("VIP API endpoint is not configured for HTTPS")
         val deviceId = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)?.trim().orEmpty()
@@ -28,7 +29,19 @@ class VipEntitlementRepository(private val context: Context) {
             setRequestProperty("Cache-Control", "no-store")
         }
         try {
-            connection.outputStream.use { it.write(JSONObject().put("deviceId", deviceId).toString().toByteArray(Charsets.UTF_8)) }
+            val selected = selectedServerId.orEmpty()
+            val heartbeat = JSONObject()
+                .put("deviceId", deviceId)
+                .put("brand", Build.BRAND.orEmpty())
+                .put("model", Build.MODEL.orEmpty())
+                .put("androidVersion", Build.VERSION.RELEASE.orEmpty())
+                .put("appVersion", com.a4vpn.app.BuildConfig.VERSION_NAME)
+                .put("selectedServerId", selected)
+                .put("selectedServerName", selectedServerName.orEmpty())
+                .put("connectedServerId", connectedServerId.orEmpty())
+                .put("connectedServerName", connectedServerName.orEmpty())
+                .put("connected", isConnected)
+            connection.outputStream.use { it.write(heartbeat.toString().toByteArray(Charsets.UTF_8)) }
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()

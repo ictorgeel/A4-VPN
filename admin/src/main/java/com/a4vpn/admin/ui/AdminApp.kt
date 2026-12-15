@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Settings
@@ -31,6 +32,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -68,11 +70,12 @@ fun AdminApp(vm: AdminViewModel) {
     val state by vm.state.collectAsState()
     var tab by remember { mutableStateOf(if (state.token.isBlank()) 0 else 1) }
     Scaffold(
-        topBar = { TopAppBar(title = { Text(if (tab == 0) "A4 Admin · GitHub Auth" else "A4 Admin · Configs") }) },
+        topBar = { TopAppBar(title = { Text(when (tab) { 0 -> "A4 Admin · Settings"; 1 -> "A4 Admin · Configs"; else -> "A4 Admin · Users" }) }) },
         bottomBar = {
             NavigationBar {
                 NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Default.Settings, null) }, label = { Text("Settings") })
                 NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.Default.Lock, null) }, label = { Text("Configs") })
+                NavigationBarItem(selected = tab == 2, onClick = { tab = 2; if (state.devices.isEmpty() && !state.devicesBusy) vm.refreshDevices() }, icon = { Icon(Icons.Default.People, null) }, label = { Text("Users") })
             }
         },
     ) { padding ->
@@ -80,7 +83,58 @@ fun AdminApp(vm: AdminViewModel) {
             if (state.busy) CircularProgressIndicator(Modifier.padding(12.dp))
             state.error?.let { Text("Error: $it", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) }
             state.message?.let { Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) }
-            if (tab == 0) SettingsScreen(vm, state) else ServersScreen(vm, state)
+            when (tab) {
+                0 -> SettingsScreen(vm, state)
+                1 -> ServersScreen(vm, state)
+                else -> UsersScreen(vm, state)
+            }
+        }
+    }
+}
+
+@Composable
+private fun UsersScreen(vm: AdminViewModel, state: AdminUiState) {
+    var query by remember { mutableStateOf("") }
+    val summary = state.deviceSummary
+    val filtered = state.devices.filter { device ->
+        val text = "${device.brand} ${device.model} ${device.deviceId} ${device.accessTier} ${device.selectedServerName} ${device.connectedServerName}"
+        text.contains(query.trim(), ignoreCase = true)
+    }
+    Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Card(Modifier.weight(1f)) { Column(Modifier.padding(10.dp)) { Text("Total users", style = MaterialTheme.typography.labelMedium); Text("${summary?.totalUsers ?: "—"}", style = MaterialTheme.typography.titleLarge) } }
+            Card(Modifier.weight(1f)) { Column(Modifier.padding(10.dp)) { Text("Active today", style = MaterialTheme.typography.labelMedium); Text("${summary?.activeToday ?: "—"}", style = MaterialTheme.typography.titleLarge) } }
+            Card(Modifier.weight(1f)) { Column(Modifier.padding(10.dp)) { Text("VIP", style = MaterialTheme.typography.labelMedium); Text("${summary?.vipCount ?: "—"}", style = MaterialTheme.typography.titleLarge) } }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(query, { query = it }, modifier = Modifier.weight(1f), label = { Text("Search devices") }, singleLine = true)
+            OutlinedButton(onClick = vm::refreshDevices, enabled = !state.devicesBusy && !state.vipBusy) { Icon(Icons.Default.Refresh, null); Text("Refresh") }
+        }
+        if (state.devicesBusy && state.devices.isEmpty()) CircularProgressIndicator(Modifier.padding(12.dp))
+        if (state.devices.isEmpty() && !state.devicesBusy) Text("No devices loaded yet. Check the VIP API URL and Admin key in Settings, then refresh.", modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
+            itemsIndexed(filtered) { _, device ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(listOf(device.brand, device.model).filter(String::isNotBlank).joinToString(" ").ifBlank { "Unknown device" }, style = MaterialTheme.typography.titleMedium)
+                                Text("Device ID: ${device.deviceId}", style = MaterialTheme.typography.bodySmall)
+                            }
+                            AssistChip(onClick = {}, label = { Text(if (device.accessTier.equals("VIP", true)) "VIP" else "Free") })
+                        }
+                        Text("Last seen: ${device.lastActiveAt.ifBlank { "Unknown" }}", style = MaterialTheme.typography.bodySmall)
+                        val server = if (device.connected) device.connectedServerName.ifBlank { device.selectedServerName } else device.selectedServerName
+                        Text("${if (device.connected) "Connected" else "Not connected"}${server.takeIf(String::isNotBlank)?.let { " · $it" }.orEmpty()}", style = MaterialTheme.typography.bodySmall)
+                        Text("Android ${device.androidVersion.ifBlank { "—" }} · App ${device.appVersion.ifBlank { "—" }}", style = MaterialTheme.typography.bodySmall)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            OutlinedButton(onClick = { vm.grantDevice(device.deviceId) }, enabled = !state.vipBusy) { Text("Grant 1 hour") }
+                            Spacer(Modifier.padding(3.dp))
+                            OutlinedButton(onClick = { vm.revokeDevice(device.deviceId) }, enabled = !state.vipBusy) { Text("Revoke") }
+                        }
+                    }
+                }
+            }
         }
     }
 }

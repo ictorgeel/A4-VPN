@@ -75,7 +75,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         refresh(force = false)
-        refreshVipStatus()
         viewModelScope.launch {
             while (true) {
                 delay(60_000)
@@ -129,6 +128,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun refresh(force: Boolean = true) {
+        refreshVipStatus()
         if (refreshing.value) return
         viewModelScope.launch {
             refreshing.value = true
@@ -186,7 +186,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // rendered frame never looks like an authoritative inactive result.
         vipChecking.value = true
         viewModelScope.launch {
-            runCatching { vipRepository.check() }
+            runCatching { checkIn() }
                 .onSuccess { status ->
                     vipActive.value = status.active
                     vipExpiresAt.value = status.expiresAt
@@ -204,6 +204,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             vipChecking.value = false
         }
     }
+
+    private suspend fun checkIn() = vipRepository.check(
+        selectedServerId = selected.value?.id,
+        selectedServerName = selected.value?.name,
+        connectedServerId = if (connected.value) selected.value?.id else null,
+        connectedServerName = if (connected.value) connectedServerName.value ?: selected.value?.name else null,
+        isConnected = connected.value,
+    )
 
     fun selectServer(server: Server) {
         if (connecting.value || connected.value) {
@@ -242,7 +250,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (server.isVip) {
                 connecting.value = true
                 viewModelScope.launch {
-                    runCatching { vipRepository.check() }
+                    runCatching { checkIn() }
                         .onSuccess { status ->
                             vipActive.value = status.active
                             vipExpiresAt.value = status.expiresAt

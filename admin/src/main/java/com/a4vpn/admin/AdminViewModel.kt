@@ -5,6 +5,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.a4vpn.admin.data.ConflictException
 import com.a4vpn.admin.data.CredentialStore
+import com.a4vpn.admin.data.AdminDevice
+import com.a4vpn.admin.data.AdminDeviceSummary
 import com.a4vpn.admin.data.GitHubRepository
 import com.a4vpn.admin.data.RemoteConfig
 import com.a4vpn.admin.data.VipAdminRepository
@@ -28,6 +30,9 @@ data class AdminUiState(
     val vipStatus: String? = null,
     val vipExpiresAt: String? = null,
     val vipBusy: Boolean = false,
+    val devices: List<AdminDevice> = emptyList(),
+    val deviceSummary: AdminDeviceSummary? = null,
+    val devicesBusy: Boolean = false,
     val newServerTier: String = "Free",
     val servers: List<ServerDraft> = emptyList(),
     val document: ConfigDocument? = null,
@@ -59,6 +64,31 @@ class AdminViewModel(app: Application) : AndroidViewModel(app) {
         vipApi.grant(s.vipApiBaseUrl, s.vipAdminKey, s.vipDeviceId.trim(), s.vipMonths, s.vipDays, s.vipHours)
     }
     fun revokeVip() = performVipRequest { s -> vipApi.revoke(s.vipApiBaseUrl, s.vipAdminKey, s.vipDeviceId.trim()) }
+
+    fun refreshDevices() {
+        val s = _state.value
+        viewModelScope.launch {
+            _state.value = _state.value.copy(devicesBusy = true, error = null)
+            runCatching { vipApi.devices(s.vipApiBaseUrl, s.vipAdminKey) }.onSuccess { result ->
+                _state.value = _state.value.copy(devices = result.devices, deviceSummary = result.summary, devicesBusy = false, error = null)
+            }.onFailure { e -> _state.value = _state.value.copy(devicesBusy = false, error = e.message ?: "Could not load users") }
+        }
+    }
+
+    fun grantDevice(deviceId: String) = performDeviceVipAction(deviceId) { s -> vipApi.grant(s.vipApiBaseUrl, s.vipAdminKey, deviceId, 0, 0, 1) }
+    fun revokeDevice(deviceId: String) = performDeviceVipAction(deviceId) { s -> vipApi.revoke(s.vipApiBaseUrl, s.vipAdminKey, deviceId) }
+
+    private fun performDeviceVipAction(deviceId: String, action: suspend (AdminUiState) -> VipAdminResult) {
+        val before = _state.value
+        if (deviceId.trim().length < 8) { _state.value = before.copy(error = "Device ID is invalid"); return }
+        viewModelScope.launch {
+            _state.value = before.copy(vipBusy = true, vipDeviceId = deviceId, error = null, message = null)
+            runCatching { action(before) }.onSuccess { result ->
+                _state.value = _state.value.copy(vipBusy = false, vipStatus = result.status, vipExpiresAt = result.expiresAt, message = "VIP ${result.status}${result.expiresAt?.let { " · expires $it" }.orEmpty()}", error = null)
+                refreshDevices()
+            }.onFailure { error -> _state.value = _state.value.copy(vipBusy = false, error = error.message ?: "VIP API request failed") }
+        }
+    }
 
     private fun performVipRequest(action: suspend (AdminUiState) -> VipAdminResult) {
         val before = _state.value
