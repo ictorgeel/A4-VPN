@@ -149,6 +149,29 @@
           "Host": "sgp.ooreedoo.click"
         }
       }
+    },
+    {
+      "accessTier": "VIP",
+      "protocol": "VLESS",
+      "type": "vless",
+      "tag": "starlink",
+      "server": "a.khinwintwah.com",
+      "server_port": 80,
+      "enabled": true,
+      "uuid": "2dfba0e6-61e5-47ac-b605-20dab1f17dba",
+      "encryption": "none",
+      "tls": {
+        "insecure": false,
+        "fragment": false,
+        "enabled": true
+      },
+      "transport": {
+        "type": "ws",
+        "path": "\/@nkka404",
+        "headers": {
+          "Host": "portal-as.ruijienetworks.com"
+        }
+      }
     }
   ]
 }
