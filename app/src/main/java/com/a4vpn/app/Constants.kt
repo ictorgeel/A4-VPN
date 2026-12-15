@@ -3,6 +3,8 @@ package com.a4vpn.app
 object Constants {
     /** Only the app owner changes this endpoint. Server-list contents update without an APK rebuild. */
     const val SERVER_JSON_URL = "https://raw.githubusercontent.com/ictorgeel/A4-VPN/main/a4_config.json"
+    /** Public service origin; no API credentials are embedded in this URL. */
+    const val VIP_API_BASE_URL = "https://a4vipapi-377pa6j6.manus.space"
     const val GITHUB_OWNER = "ictorgeel"
     const val GITHUB_REPO = "A4-VPN"
     const val GITHUB_BRANCH = "main"

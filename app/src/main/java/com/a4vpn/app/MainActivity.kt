@@ -63,6 +63,10 @@ fun A4App(vm: MainViewModel, onConnect: () -> Unit) {
     var page by remember { mutableStateOf(AppPage.HOME) }
     val darkTheme by vm.darkTheme.collectAsState()
     val language by vm.language.collectAsState()
+    val vipActive by vm.vipActive.collectAsState()
+    val vipExpiresAt by vm.vipExpiresAt.collectAsState()
+    val vipMessage by vm.vipMessage.collectAsState()
+    val vipChecking by vm.vipChecking.collectAsState()
     val t: (String) -> String = { AppStrings.text(it, language) }
 
     Scaffold(
@@ -116,6 +120,11 @@ fun A4App(vm: MainViewModel, onConnect: () -> Unit) {
                 onThemeChanged = vm::setDarkTheme,
                 language = language,
                 onLanguageChanged = vm::setLanguage,
+                vipActive = vipActive,
+                vipExpiresAt = vipExpiresAt,
+                vipMessage = vipMessage,
+                vipChecking = vipChecking,
+                onRefreshVip = vm::refreshVipStatus,
                 modifier = Modifier.padding(padding),
             )
             AppPage.LOGS -> LogScreen(vm.logs, language) { page = AppPage.HOME }

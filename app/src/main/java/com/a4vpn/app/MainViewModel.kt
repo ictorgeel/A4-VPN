@@ -11,6 +11,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.a4vpn.app.data.ServerRepository
+import com.a4vpn.app.data.VipEntitlementRepository
 import com.a4vpn.app.model.Server
 import com.a4vpn.app.vpn.A4VpnService
 import com.a4vpn.app.vpn.LogStore
@@ -20,6 +21,7 @@ import kotlinx.coroutines.launch
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val repository = ServerRepository(app)
+    private val vipRepository = VipEntitlementRepository(app)
     private val preferences = app.getSharedPreferences(Constants.PREFS, Context.MODE_PRIVATE)
 
     val servers = MutableStateFlow<List<Server>>(emptyList())
@@ -42,6 +44,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val catalogSource = MutableStateFlow(ServerRepository.Source.FALLBACK)
     val catalogFetchedAt = MutableStateFlow(0L)
     val githubToken = MutableStateFlow(preferences.getString(Constants.GITHUB_API_TOKEN_PREF, "").orEmpty())
+    val vipActive = MutableStateFlow(false)
+    val vipExpiresAt = MutableStateFlow<String?>(null)
+    val vipChecking = MutableStateFlow(false)
+    val vipMessage = MutableStateFlow("")
 
     private var startedAt = 0L
     private val vpnStateReceiver = object : BroadcastReceiver() {
@@ -67,6 +73,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         refresh(force = false)
+        refreshVipStatus()
+        viewModelScope.launch {
+            while (true) {
+                delay(60_000)
+                refreshVipStatus()
+            }
+        }
         viewModelScope.launch {
             var lastRx = 0L
             var lastTx = 0L
@@ -153,14 +166,51 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             connectionError.value = "ရွေးထားသော ဆာဗာကို စာရင်းမှ ဖယ်ရှားလိုက်ပါပြီ။ VPN ကို ဖြုတ်လိုက်ပါသည်။"
                         }
                     } else if (replacementSelection != null) {
-                        selected.value = replacementSelection
+                        selected.value = if (replacementSelection.isVip && !vipActive.value) {
+                            servers.value.firstOrNull { !it.isVip && it.enabled && it.connectable }
+                        } else replacementSelection
                     } else if (previousSelectionId == null) {
-                        selected.value = servers.value.firstOrNull()
+                        selected.value = servers.value.firstOrNull { !it.isVip && it.enabled && it.connectable }
                     }
                 }
         .onFailure { error -> catalogMessage.value = if (language.value == "en") "Could not read server list: ${error.message ?: "unknown error"}" else "ဆာဗာစာရင်း ဖတ်၍မရပါ။ ${error.message ?: "အမည်မသိအမှား"}" }
             refreshing.value = false
         }
+    }
+
+    fun refreshVipStatus() {
+        if (vipChecking.value) return
+        viewModelScope.launch {
+            vipChecking.value = true
+            runCatching { vipRepository.check() }
+                .onSuccess { status ->
+                    vipActive.value = status.active
+                    vipExpiresAt.value = status.expiresAt
+                    if (!status.active && selected.value?.isVip == true) selected.value = null
+                    vipMessage.value = if (status.active) {
+                        if (language.value == "en") "VIP active until ${status.expiresAt}" else "VIP သက်တမ်းကုန်ဆုံးချိန် ${status.expiresAt}"
+                    } else if (language.value == "en") "VIP inactive or expired" else "VIP အသုံးပြုခွင့် မရှိပါ သို့မဟုတ် သက်တမ်းကုန်ပါပြီ"
+                }
+                .onFailure {
+                    vipActive.value = false
+                    vipExpiresAt.value = null
+                    if (selected.value?.isVip == true) selected.value = null
+                    vipMessage.value = if (language.value == "en") "VIP status could not be verified. VIP servers remain locked." else "VIP အခြေအနေစစ်ဆေးမရပါ။ VIP ဆာဗာများကို ပိတ်ထားသည်။"
+                }
+            vipChecking.value = false
+        }
+    }
+
+    fun selectServer(server: Server) {
+        if (server.isVip && !vipActive.value) {
+            connectionError.value = if (language.value == "en") "VIP access is required. Verify your VIP status in Settings." else "VIP ဆာဗာအတွက် VIP အသုံးပြုခွင့်လိုအပ်ပါသည်။ ဆက်တင်တွင် စစ်ဆေးပါ။"
+            return
+        }
+        if (!server.enabled || !server.connectable) {
+            connectionError.value = server.validationError ?: if (language.value == "en") "This server is unavailable." else "ဤဆာဗာကို အသုံးမပြုနိုင်ပါ။"
+            return
+        }
+        selected.value = server
     }
 
     fun toggle() {
@@ -177,22 +227,46 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         } else {
             if (connecting.value) return
             connectionError.value = null
-            if (!server.enabled || !server.connectable) {
-                connectionError.value = server.validationError ?: if (server.outbound.optString("type") == "dnstt") {
-                    "DNSTT ချိတ်ဆက်ရန် dnstt-client/local SOCKS forwarding မပါဝင်သေးပါ။"
-                } else {
-                    "ဤဆာဗာ၏ ချိတ်ဆက်မှုအချက်အလက် မပြည့်စုံပါ။ Admin တွင် server, port, protocol fields များကို စစ်ဆေးပါ။"
+            if (server.isVip) {
+                connecting.value = true
+                viewModelScope.launch {
+                    runCatching { vipRepository.check() }
+                        .onSuccess { status ->
+                            vipActive.value = status.active
+                            vipExpiresAt.value = status.expiresAt
+                            if (!status.active) {
+                                connecting.value = false
+                                if (selected.value?.isVip == true) selected.value = null
+                                connectionError.value = if (language.value == "en") "VIP access is locked or expired. Refresh your VIP status." else "VIP အသုံးပြုခွင့် ပိတ်ထားသည် သို့မဟုတ် သက်တမ်းကုန်ပါပြီ။ အခြေအနေကို ပြန်စစ်ပါ။"
+                            } else startServer(server)
+                        }
+                        .onFailure {
+                            connecting.value = false
+                            vipActive.value = false
+                            connectionError.value = if (language.value == "en") "Could not verify VIP access. Check your connection and retry." else "VIP အသုံးပြုခွင့် မစစ်ဆေးနိုင်ပါ။ အင်တာနက်စစ်ပြီး ထပ်ကြိုးစားပါ။"
+                        }
                 }
-                return
-            }
-            connecting.value = true
-            A4VpnService.ServerJsonHolder.server = server
-            runCatching { ContextCompat.startForegroundService(getApplication(), Intent(getApplication(), A4VpnService::class.java)) }
-                .onFailure { error ->
-                    connecting.value = false
-                    connectionError.value = error.message ?: "VPN service start failed"
-                }
+            } else startServer(server)
         }
+    }
+
+    private fun startServer(server: Server) {
+        if (!server.enabled || !server.connectable) {
+            connecting.value = false
+            connectionError.value = server.validationError ?: if (server.outbound.optString("type") == "dnstt") {
+                "DNSTT ချိတ်ဆက်ရန် dnstt-client/local SOCKS forwarding မပါဝင်သေးပါ။"
+            } else {
+                "ဤဆာဗာ၏ ချိတ်ဆက်မှုအချက်အလက် မပြည့်စုံပါ။ Admin တွင် server, port, protocol fields များကို စစ်ဆေးပါ။"
+            }
+            return
+        }
+        connecting.value = true
+        A4VpnService.ServerJsonHolder.server = server
+        runCatching { ContextCompat.startForegroundService(getApplication(), Intent(getApplication(), A4VpnService::class.java)) }
+            .onFailure { error ->
+                connecting.value = false
+                connectionError.value = error.message ?: "VPN service start failed"
+            }
     }
 
     fun prepare(): Intent? = VpnService.prepare(getApplication())

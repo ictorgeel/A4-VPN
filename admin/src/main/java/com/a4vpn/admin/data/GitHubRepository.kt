@@ -30,7 +30,10 @@ class CredentialStore(context: Context) {
         prefs.getString("path", "a4_config.json") ?: "a4_config.json"
     )
     fun readToken() = prefs.getString("token", "") ?: ""
+    fun readVipApiBaseUrl() = prefs.getString("vip_api_base_url", "https://a4vipapi-377pa6j6.manus.space") ?: "https://a4vipapi-377pa6j6.manus.space"
+    fun readVipAdminKey() = prefs.getString("vip_admin_key", "") ?: ""
     fun save(settings: RepoSettings, token: String) { prefs.edit().putString("owner", settings.owner).putString("repo", settings.repo).putString("branch", settings.branch).putString("path", settings.path).putString("token", token).apply() }
+    fun saveVipApi(baseUrl: String, key: String) { prefs.edit().putString("vip_api_base_url", baseUrl.trim().trimEnd('/')).putString("vip_admin_key", key.trim()).apply() }
 }
 
 class GitHubRepository {

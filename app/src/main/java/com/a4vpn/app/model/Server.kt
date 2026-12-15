@@ -15,6 +15,7 @@ data class Server(
     val enabled: Boolean = true,
     val validationError: String? = null,
 ) {
+    val isVip: Boolean get() = plan.equals("VIP", ignoreCase = true) || category.equals("VIP", ignoreCase = true)
     private val uuidPattern = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
     val connectable: Boolean
@@ -70,7 +71,10 @@ data class Server(
                 id = source.optString("id").ifBlank { "server-${displayName.hashCode()}-${outbound.optString("server")}:${outbound.optInt("server_port", 0)}" },
                 name = displayName,
                 category = source.optString("category", "ဆာဗာအားလုံး"),
-                plan = source.optString("plan", "အခမဲ့"),
+                plan = when {
+                    source.optString("accessTier").equals("VIP", true) || source.optString("plan").equals("VIP", true) -> "VIP"
+                    else -> "Free"
+                },
                 protocol = protocol,
                 outbound = outbound,
                 enabled = !source.has("enabled") || source.optBoolean("enabled", true),

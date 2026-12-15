@@ -7,6 +7,8 @@ import com.a4vpn.admin.data.ConflictException
 import com.a4vpn.admin.data.CredentialStore
 import com.a4vpn.admin.data.GitHubRepository
 import com.a4vpn.admin.data.RemoteConfig
+import com.a4vpn.admin.data.VipAdminRepository
+import com.a4vpn.admin.data.VipAdminResult
 import com.a4vpn.admin.model.ConfigDocument
 import com.a4vpn.admin.model.RepoSettings
 import com.a4vpn.admin.model.ServerDraft
@@ -17,6 +19,15 @@ import kotlinx.coroutines.launch
 data class AdminUiState(
     val settings: RepoSettings = RepoSettings(),
     val token: String = "",
+    val vipApiBaseUrl: String = "",
+    val vipAdminKey: String = "",
+    val vipDeviceId: String = "",
+    val vipMonths: Int = 1,
+    val vipDays: Int = 1,
+    val vipStatus: String? = null,
+    val vipExpiresAt: String? = null,
+    val vipBusy: Boolean = false,
+    val newServerTier: String = "Free",
     val servers: List<ServerDraft> = emptyList(),
     val document: ConfigDocument? = null,
     val jsonText: String = "",
@@ -31,11 +42,30 @@ data class AdminUiState(
 class AdminViewModel(app: Application) : AndroidViewModel(app) {
     private val store = CredentialStore(app)
     private val api = GitHubRepository()
-    private val _state = MutableStateFlow(AdminUiState(settings = store.readSettings(), token = store.readToken()))
+    private val vipApi = VipAdminRepository()
+    private val _state = MutableStateFlow(AdminUiState(settings = store.readSettings(), token = store.readToken(), vipApiBaseUrl = store.readVipApiBaseUrl(), vipAdminKey = store.readVipAdminKey()))
     val state = _state.asStateFlow()
 
     fun updateSettings(settings: RepoSettings, token: String) { _state.value = _state.value.copy(settings = settings, token = token, error = null, message = null) }
     fun saveCredentials() { store.save(_state.value.settings, _state.value.token); _state.value = _state.value.copy(message = "Settings saved securely") }
+    fun updateVipApi(baseUrl: String, key: String) { _state.value = _state.value.copy(vipApiBaseUrl = baseUrl, vipAdminKey = key) }
+    fun saveVipApiCredentials() { val s = _state.value; store.saveVipApi(s.vipApiBaseUrl, s.vipAdminKey); _state.value = s.copy(message = "VIP API settings saved securely", error = null) }
+    fun updateVipDeviceId(value: String) { _state.value = _state.value.copy(vipDeviceId = value, vipStatus = null, vipExpiresAt = null, error = null) }
+    fun updateVipDuration(months: Int? = null, days: Int? = null) { val s = _state.value; _state.value = s.copy(vipMonths = months?.coerceIn(1, 12) ?: s.vipMonths, vipDays = days?.coerceIn(1, 30) ?: s.vipDays) }
+    fun lookupVip() = performVipRequest { s -> vipApi.lookup(s.vipApiBaseUrl, s.vipAdminKey, s.vipDeviceId.trim()) }
+    fun grantVip() = performVipRequest { s -> vipApi.grant(s.vipApiBaseUrl, s.vipAdminKey, s.vipDeviceId.trim(), s.vipMonths, s.vipDays) }
+    fun revokeVip() = performVipRequest { s -> vipApi.revoke(s.vipApiBaseUrl, s.vipAdminKey, s.vipDeviceId.trim()) }
+
+    private fun performVipRequest(action: suspend (AdminUiState) -> VipAdminResult) {
+        val before = _state.value
+        if (before.vipDeviceId.trim().length < 8) { _state.value = before.copy(error = "Enter a valid Device ID (at least 8 characters)"); return }
+        viewModelScope.launch {
+            _state.value = before.copy(vipBusy = true, error = null, message = null)
+            runCatching { action(before) }.onSuccess { result ->
+                _state.value = _state.value.copy(vipBusy = false, vipStatus = result.status, vipExpiresAt = result.expiresAt, message = "VIP ${result.status}${result.expiresAt?.let { " · expires $it" }.orEmpty()}", error = null)
+            }.onFailure { error -> _state.value = _state.value.copy(vipBusy = false, error = error.message ?: "VIP API request failed") }
+        }
+    }
     fun testConnection() {
         val s = _state.value
         if (s.settings.owner.isBlank() || s.settings.repo.isBlank() || s.settings.path.isBlank() || s.token.isBlank()) { _state.value = s.copy(error = "Owner, repository, path, and token are required"); return }
@@ -67,10 +97,10 @@ class AdminViewModel(app: Application) : AndroidViewModel(app) {
         }.onFailure { e -> _state.value = _state.value.copy(busy = false, error = e.message ?: "Invalid config JSON") }
     }
 
-    fun beginAdd() { _state.value = _state.value.copy(editingIndex = -1) }
+    fun beginAdd(accessTier: String = "Free") { _state.value = _state.value.copy(editingIndex = -1, newServerTier = if (accessTier == "VIP") "VIP" else "Free") }
     fun beginEdit(index: Int) { _state.value = _state.value.copy(editingIndex = index) }
     fun closeEditor() { _state.value = _state.value.copy(editingIndex = null) }
-    fun draftForEditor(): ServerDraft = _state.value.editingIndex?.let { if (it >= 0) _state.value.servers.getOrNull(it) else null } ?: ServerDraft()
+    fun draftForEditor(): ServerDraft = _state.value.editingIndex?.let { if (it >= 0) _state.value.servers.getOrNull(it) else null } ?: ServerDraft(accessTier = _state.value.newServerTier)
 
     fun saveDraft(draft: ServerDraft) {
         val s = _state.value; val doc = s.document ?: return

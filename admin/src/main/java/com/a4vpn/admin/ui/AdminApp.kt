@@ -49,6 +49,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -79,13 +80,15 @@ fun AdminApp(vm: AdminViewModel) {
             if (state.busy) CircularProgressIndicator(Modifier.padding(12.dp))
             state.error?.let { Text("Error: $it", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) }
             state.message?.let { Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) }
-            if (tab == 0) SettingsScreen(vm, state.settings, state.token) else ServersScreen(vm, state)
+            if (tab == 0) SettingsScreen(vm, state) else ServersScreen(vm, state)
         }
     }
 }
 
 @Composable
-private fun SettingsScreen(vm: AdminViewModel, settings: RepoSettings, savedToken: String) {
+private fun SettingsScreen(vm: AdminViewModel, state: AdminUiState) {
+    val settings = state.settings
+    val savedToken = state.token
     var owner by remember(settings.owner) { mutableStateOf(settings.owner) }
     var repo by remember(settings.repo) { mutableStateOf(settings.repo) }
     var branch by remember(settings.branch) { mutableStateOf(settings.branch) }
@@ -106,22 +109,39 @@ private fun SettingsScreen(vm: AdminViewModel, settings: RepoSettings, savedToke
             OutlinedButton(onClick = { vm.updateSettings(current, token); vm.saveCredentials() }) { Icon(Icons.Default.Save, null); Spacer(Modifier.padding(3.dp)); Text("Save Settings") }
         }
         Text("Required token permissions: Contents read/write for this repository.", style = MaterialTheme.typography.bodySmall)
+        Text("Private VIP API", style = MaterialTheme.typography.titleLarge)
+        Text("The Admin key is stored only in encrypted app preferences. Do not put it in a server config or share it.")
+        var vipUrl by remember(state.vipApiBaseUrl) { mutableStateOf(state.vipApiBaseUrl) }
+        var vipKey by remember(state.vipAdminKey) { mutableStateOf(state.vipAdminKey) }
+        Field("VIP API base URL", vipUrl) { vipUrl = it; vm.updateVipApi(vipUrl, vipKey) }
+        OutlinedTextField(vipKey, { vipKey = it; vm.updateVipApi(vipUrl, vipKey) }, modifier = Modifier.fillMaxWidth(), label = { Text("A4_ADMIN_API_KEY") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+        OutlinedButton(onClick = vm::saveVipApiCredentials) { Icon(Icons.Default.Save, null); Text("Save VIP API settings securely") }
     }
 }
 
 @Composable
 private fun ServersScreen(vm: AdminViewModel, state: AdminUiState) {
     var mode by remember { mutableStateOf(0) }
+    var tier by remember { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize()) {
         TabRow(selectedTabIndex = mode) {
             Tab(selected = mode == 0, onClick = { mode = 0 }, text = { Text("Form") })
             Tab(selected = mode == 1, onClick = { mode = 1 }, text = { Text("JSON") })
         }
         if (mode == 0) {
+            TabRow(selectedTabIndex = tier) {
+                Tab(selected = tier == 0, onClick = { tier = 0 }, text = { Text("Free · ${state.servers.count { !it.accessTier.equals("VIP", true) }}") })
+                Tab(selected = tier == 1, onClick = { tier = 1 }, text = { Text("VIP · ${state.servers.count { it.accessTier.equals("VIP", true) }}") })
+                Tab(selected = tier == 2, onClick = { tier = 2 }, text = { Text("Device ID Access") })
+            }
+            if (tier == 2) {
+                VipAccessScreen(vm, state)
+                return@Column
+            }
             Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = vm::refresh, enabled = !state.busy) { Icon(Icons.Default.Refresh, null); Text("Load") }
-                    OutlinedButton(onClick = vm::beginAdd, enabled = state.document != null && !state.busy) { Icon(Icons.Default.Add, null); Text("Add server") }
+                    OutlinedButton(onClick = { vm.beginAdd(if (tier == 1) "VIP" else "Free") }, enabled = state.document != null && !state.busy) { Icon(Icons.Default.Add, null); Text("Add ${if (tier == 1) "VIP" else "Free"}") }
                     Button(onClick = vm::push, enabled = state.document != null && state.sha != null && state.editingIndex == null && !state.busy) { Icon(Icons.Default.Upload, null); Text("Save & Push") }
                 }
                 if (state.document == null) {
@@ -134,7 +154,9 @@ private fun ServersScreen(vm: AdminViewModel, state: AdminUiState) {
                     )
                 } else {
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
-                        itemsIndexed(state.servers) { index, server ->
+                        itemsIndexed(state.servers.mapIndexedNotNull { index, s -> if (s.accessTier.equals("VIP", true) == (tier == 1)) index to s else null }) { _, pair ->
+                            val index = pair.first
+                            val server = pair.second
                             Card(Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -179,6 +201,30 @@ private fun ServersScreen(vm: AdminViewModel, state: AdminUiState) {
 }
 
 @Composable
+private fun VipAccessScreen(vm: AdminViewModel, state: AdminUiState) {
+    var id by remember(state.vipDeviceId) { mutableStateOf(state.vipDeviceId) }
+    var months by remember(state.vipMonths) { mutableStateOf(state.vipMonths.toString()) }
+    var days by remember(state.vipDays) { mutableStateOf(state.vipDays.toString()) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Device ID VIP access", style = MaterialTheme.typography.titleLarge)
+        Text("Enter the exact Device ID shown in A4 VPN Settings. Expiry uses UTC calendar months and days.")
+        Field("Device ID", id) { id = it; vm.updateVipDeviceId(it) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Field("Months (1–12)", months, Modifier.weight(1f)) { value -> months = value.filter(Char::isDigit).take(2); months.toIntOrNull()?.takeIf { it in 1..12 }?.let { vm.updateVipDuration(months = it) } }
+            Field("Days (1–30)", days, Modifier.weight(1f)) { value -> days = value.filter(Char::isDigit).take(2); days.toIntOrNull()?.takeIf { it in 1..30 }?.let { vm.updateVipDuration(days = it) } }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(enabled = !state.vipBusy, onClick = { vm.updateVipDeviceId(id); vm.lookupVip() }) { Text("Lookup") }
+            Button(enabled = !state.vipBusy && months.toIntOrNull()?.let { it in 1..12 } == true && days.toIntOrNull()?.let { it in 1..30 } == true, onClick = { vm.updateVipDeviceId(id); vm.grantVip() }) { Text("Grant VIP") }
+            OutlinedButton(enabled = !state.vipBusy, onClick = { vm.updateVipDeviceId(id); vm.revokeVip() }) { Text("Revoke") }
+        }
+        if (state.vipBusy) CircularProgressIndicator()
+        state.vipStatus?.let { Text("Status: $it${state.vipExpiresAt?.let { expiry -> " · expires $expiry" }.orEmpty()}", style = MaterialTheme.typography.bodyLarge) }
+        Text("Expired access is denied by the API status response. Revokes take effect on the next A4 VPN check.", style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
 private fun ServerEditor(initial: ServerDraft, onCancel: () -> Unit, onSave: (ServerDraft) -> Unit) {
     var form by remember(initial) { mutableStateOf(initial) }
     val protocols = ServerDraft.protocols
@@ -192,6 +238,7 @@ private fun ServerEditor(initial: ServerDraft, onCancel: () -> Unit, onSave: (Se
         }
         GroupTitle("Protocol")
         ChipChoices("Protocol", form.protocol, protocols) { form = form.copy(protocol = it) }
+        ChipChoices("Access tier", form.accessTier, listOf("Free", "VIP")) { form = form.copy(accessTier = it) }
 
         if (form.protocol.equals("SSH", ignoreCase = true)) {
             GroupTitle("SSH connection")

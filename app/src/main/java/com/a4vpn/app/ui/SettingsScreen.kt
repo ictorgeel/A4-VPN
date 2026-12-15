@@ -43,6 +43,11 @@ fun SettingsScreen(
     onThemeChanged: (Boolean) -> Unit,
     language: String,
     onLanguageChanged: (String) -> Unit,
+    vipActive: Boolean,
+    vipExpiresAt: String?,
+    vipMessage: String,
+    vipChecking: Boolean,
+    onRefreshVip: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -83,6 +88,16 @@ fun SettingsScreen(
                     Text(if (darkTheme) t("dark_mode") else t("light_mode"), style = MaterialTheme.typography.bodyMedium)
                 }
                 Switch(checked = darkTheme, onCheckedChange = onThemeChanged)
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("VIP access", style = MaterialTheme.typography.titleMedium)
+                Text(if (vipActive) {
+                    if (language == "en") "Active${vipExpiresAt?.let { " · expires $it" }.orEmpty()}" else "VIP အသုံးပြုခွင့် ရှိသည်${vipExpiresAt?.let { " · သက်တမ်းကုန်ချိန် $it" }.orEmpty()}"
+                } else vipMessage.ifBlank { if (language == "en") "Not active" else "VIP အသုံးပြုခွင့်မရှိပါ" }, color = if (vipActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                Button(onClick = onRefreshVip, enabled = !vipChecking, modifier = Modifier.fillMaxWidth()) { Text(if (vipChecking) t("loading") else if (language == "en") "Check VIP status" else "VIP အခြေအနေစစ်ဆေးရန်") }
             }
         }
 
