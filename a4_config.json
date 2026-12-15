@@ -112,17 +112,6 @@
           "Host": "portal-as.ruijienetworks.com"
         }
       }
-    },
-    {
-      "accessTier": "Free",
-      "protocol": "SSH",
-      "type": "ssh",
-      "tag": "SSH",
-      "server": "freenetzone.movivipoppax.uk",
-      "server_port": 443,
-      "user": "movivip",
-      "password": "movivip",
-      "enabled": true
     }
   ]
 }
