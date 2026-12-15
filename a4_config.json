@@ -114,66 +114,6 @@
       }
     },
     {
-      "accessTier": "VIP",
-      "protocol": "VLESS",
-      "type": "vless",
-      "tag": "Singapore_VIP",
-      "server": "170.114.45.229",
-      "server_port": 443,
-      "enabled": true,
-      "uuid": "4c451e6b-2761-4842-bedb-492a5ce02cc0",
-      "encryption": "none",
-      "tls": {
-        "server_name": "sgp.ooreedoo.click",
-        "insecure": true,
-        "alpn": [
-          "http\/1.1"
-        ],
-        "fragment": false,
-        "ech": {
-          "enabled": true,
-          "config": [
-            "cloudflare-ech.com+https:\/\/dns.alidns.com\/dns-query"
-          ]
-        },
-        "utls": {
-          "enabled": true,
-          "fingerprint": "chrome"
-        },
-        "enabled": true
-      },
-      "transport": {
-        "type": "ws",
-        "path": "\/api",
-        "headers": {
-          "Host": "sgp.ooreedoo.click"
-        }
-      }
-    },
-    {
-      "accessTier": "VIP",
-      "protocol": "VLESS",
-      "type": "vless",
-      "tag": "starlink",
-      "server": "a.khinwintwah.com",
-      "server_port": 80,
-      "enabled": true,
-      "uuid": "2dfba0e6-61e5-47ac-b605-20dab1f17dba",
-      "encryption": "none",
-      "tls": {
-        "insecure": false,
-        "fragment": false,
-        "enabled": true
-      },
-      "transport": {
-        "type": "ws",
-        "path": "\/@nkka404",
-        "headers": {
-          "Host": "portal-as.ruijienetworks.com"
-        }
-      }
-    },
-    {
       "accessTier": "Free",
       "protocol": "SSH",
       "type": "ssh",
