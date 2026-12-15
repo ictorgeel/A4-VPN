@@ -203,26 +203,30 @@ private fun ServersScreen(vm: AdminViewModel, state: AdminUiState) {
 @Composable
 private fun VipAccessScreen(vm: AdminViewModel, state: AdminUiState) {
     var id by remember(state.vipDeviceId) { mutableStateOf(state.vipDeviceId) }
-    var months by remember(state.vipMonths) { mutableStateOf(state.vipMonths.toString()) }
-    var days by remember(state.vipDays) { mutableStateOf(state.vipDays.toString()) }
-    var hours by remember(state.vipHours) { mutableStateOf(state.vipHours.toString()) }
-    val monthsValue = months.toIntOrNull()?.takeIf { it in 0..12 }
-    val daysValue = days.toIntOrNull()?.takeIf { it in 0..30 }
-    val hoursValue = hours.toIntOrNull()?.takeIf { it in 0..720 }
-    val validDuration = monthsValue != null && daysValue != null && hoursValue != null && (monthsValue > 0 || daysValue > 0 || hoursValue > 0)
+    var durationUnit by remember { mutableStateOf("Hours") }
+    var durationValue by remember { mutableStateOf("1") }
+    val maxDuration = when (durationUnit) { "Months" -> 12; "Days" -> 30; else -> 720 }
+    val selectedDuration = durationValue.toIntOrNull()?.takeIf { it in 1..maxDuration }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Device ID VIP access", style = MaterialTheme.typography.titleLarge)
-        Text("Enter the exact Device ID shown in A4 VPN Settings. Expiry is calculated in UTC: calendar months, then days, then hours (0–720 hours).")
+        Text("Enter the exact Device ID shown in A4 VPN Settings. Expiry is calculated in UTC.")
         Field("Device ID", id) { id = it; vm.updateVipDeviceId(it) }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Field("Months (0–12)", months, Modifier.weight(1f)) { value -> months = value.filter(Char::isDigit).take(2); months.toIntOrNull()?.takeIf { it in 0..12 }?.let { vm.updateVipDuration(months = it) } }
-            Field("Days (0–30)", days, Modifier.weight(1f)) { value -> days = value.filter(Char::isDigit).take(2); days.toIntOrNull()?.takeIf { it in 0..30 }?.let { vm.updateVipDuration(days = it) } }
-            Field("Hours (0–720)", hours, Modifier.weight(1f)) { value -> hours = value.filter(Char::isDigit).take(3); hours.toIntOrNull()?.takeIf { it in 0..720 }?.let { vm.updateVipDuration(hours = it) } }
+        ChipChoices("Duration unit", durationUnit, listOf("Months", "Days", "Hours")) { unit ->
+            durationUnit = unit
+            durationValue = "1"
         }
-        if (monthsValue == 0 && daysValue == 0 && hoursValue == 0) Text("Choose a duration greater than zero.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        Field("$durationUnit (1–$maxDuration)", durationValue) { value -> durationValue = value.filter(Char::isDigit).take(3) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(enabled = !state.vipBusy, onClick = { vm.updateVipDeviceId(id); vm.lookupVip() }) { Text("Lookup") }
-            Button(enabled = !state.vipBusy && id.trim().length >= 8 && validDuration, onClick = { vm.updateVipDeviceId(id); vm.updateVipDuration(months = monthsValue!!, days = daysValue!!, hours = hoursValue!!); vm.grantVip() }) { Text("Grant VIP") }
+            Button(enabled = !state.vipBusy && id.trim().length >= 8 && selectedDuration != null, onClick = {
+                vm.updateVipDeviceId(id)
+                when (durationUnit) {
+                    "Months" -> vm.updateVipDuration(months = selectedDuration!!, days = 0, hours = 0)
+                    "Days" -> vm.updateVipDuration(months = 0, days = selectedDuration!!, hours = 0)
+                    else -> vm.updateVipDuration(months = 0, days = 0, hours = selectedDuration!!)
+                }
+                vm.grantVip()
+            }) { Text("Grant VIP") }
             OutlinedButton(enabled = !state.vipBusy, onClick = { vm.updateVipDeviceId(id); vm.revokeVip() }) { Text("Revoke") }
         }
         if (state.vipBusy) CircularProgressIndicator()
