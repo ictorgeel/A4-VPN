@@ -90,6 +90,28 @@
           "Host": "sgp.ooreedoo.click"
         }
       }
+    },
+    {
+      "protocol": "VLESS",
+      "type": "vless",
+      "tag": "Starlink Old",
+      "server": "selowdns.vpnstore28.my.id",
+      "server_port": 8089,
+      "enabled": true,
+      "uuid": "8f316282-69ea-4845-94a7-ada4b9afaaf7",
+      "encryption": "none",
+      "tls": {
+        "insecure": false,
+        "fragment": false,
+        "enabled": true
+      },
+      "transport": {
+        "type": "ws",
+        "path": "\/vless",
+        "headers": {
+          "Host": "portal-as.ruijienetworks.com"
+        }
+      }
     }
   ]
 }
