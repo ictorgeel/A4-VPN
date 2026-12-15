@@ -22,8 +22,9 @@ data class AdminUiState(
     val vipApiBaseUrl: String = "",
     val vipAdminKey: String = "",
     val vipDeviceId: String = "",
-    val vipMonths: Int = 1,
-    val vipDays: Int = 1,
+    val vipMonths: Int = 0,
+    val vipDays: Int = 0,
+    val vipHours: Int = 1,
     val vipStatus: String? = null,
     val vipExpiresAt: String? = null,
     val vipBusy: Boolean = false,
@@ -51,9 +52,12 @@ class AdminViewModel(app: Application) : AndroidViewModel(app) {
     fun updateVipApi(baseUrl: String, key: String) { _state.value = _state.value.copy(vipApiBaseUrl = baseUrl, vipAdminKey = key) }
     fun saveVipApiCredentials() { val s = _state.value; store.saveVipApi(s.vipApiBaseUrl, s.vipAdminKey); _state.value = s.copy(message = "VIP API settings saved securely", error = null) }
     fun updateVipDeviceId(value: String) { _state.value = _state.value.copy(vipDeviceId = value, vipStatus = null, vipExpiresAt = null, error = null) }
-    fun updateVipDuration(months: Int? = null, days: Int? = null) { val s = _state.value; _state.value = s.copy(vipMonths = months?.coerceIn(1, 12) ?: s.vipMonths, vipDays = days?.coerceIn(1, 30) ?: s.vipDays) }
+    fun updateVipDuration(months: Int? = null, days: Int? = null, hours: Int? = null) { val s = _state.value; _state.value = s.copy(vipMonths = months?.coerceIn(0, 12) ?: s.vipMonths, vipDays = days?.coerceIn(0, 30) ?: s.vipDays, vipHours = hours?.coerceIn(0, 720) ?: s.vipHours) }
     fun lookupVip() = performVipRequest { s -> vipApi.lookup(s.vipApiBaseUrl, s.vipAdminKey, s.vipDeviceId.trim()) }
-    fun grantVip() = performVipRequest { s -> vipApi.grant(s.vipApiBaseUrl, s.vipAdminKey, s.vipDeviceId.trim(), s.vipMonths, s.vipDays) }
+    fun grantVip() = performVipRequest { s ->
+        if (s.vipMonths == 0 && s.vipDays == 0 && s.vipHours == 0) throw IllegalArgumentException("Enter a duration greater than zero")
+        vipApi.grant(s.vipApiBaseUrl, s.vipAdminKey, s.vipDeviceId.trim(), s.vipMonths, s.vipDays, s.vipHours)
+    }
     fun revokeVip() = performVipRequest { s -> vipApi.revoke(s.vipApiBaseUrl, s.vipAdminKey, s.vipDeviceId.trim()) }
 
     private fun performVipRequest(action: suspend (AdminUiState) -> VipAdminResult) {

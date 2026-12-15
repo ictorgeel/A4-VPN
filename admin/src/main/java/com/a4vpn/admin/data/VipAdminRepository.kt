@@ -11,7 +11,7 @@ import java.net.URL
 
 class VipAdminRepository {
     suspend fun lookup(baseUrl: String, key: String, deviceId: String) = request(baseUrl, key, "lookup", JSONObject().put("deviceId", deviceId))
-    suspend fun grant(baseUrl: String, key: String, deviceId: String, months: Int, days: Int) = request(baseUrl, key, "grant", JSONObject().put("deviceId", deviceId).put("months", months).put("days", days))
+    suspend fun grant(baseUrl: String, key: String, deviceId: String, months: Int, days: Int, hours: Int) = request(baseUrl, key, "grant", JSONObject().put("deviceId", deviceId).put("months", months).put("days", days).put("hours", hours))
     suspend fun revoke(baseUrl: String, key: String, deviceId: String) = request(baseUrl, key, "revoke", JSONObject().put("deviceId", deviceId))
 
     private suspend fun request(baseUrl: String, key: String, action: String, body: JSONObject): VipAdminResult = withContext(Dispatchers.IO) {
