@@ -96,7 +96,7 @@
       "type": "vless",
       "tag": "Starlink Old",
       "server": "selowdns.vpnstore28.my.id",
-      "server_port": 8089,
+      "server_port": 8080,
       "enabled": true,
       "uuid": "8f316282-69ea-4845-94a7-ada4b9afaaf7",
       "encryption": "none",
