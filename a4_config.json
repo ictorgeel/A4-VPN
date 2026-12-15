@@ -125,7 +125,7 @@
       "encryption": "none",
       "tls": {
         "server_name": "sgp.ooreedoo.click",
-        "insecure": false,
+        "insecure": true,
         "alpn": [
           "http\/1.1"
         ],
