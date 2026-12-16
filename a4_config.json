@@ -1,25 +1,3 @@
 {
-  "servers": [
-    {
-      "protocol": "SLOWDNS",
-      "type": "slowdns",
-      "tag": "Ruijie Update Free 4",
-      "server": "vps-270wmi.nandax.me",
-      "server_port": 443,
-      "enabled": true,
-      "nameserver": "ns1.vps-270wmi.nandax.me",
-      "public_key": "d4edeacb4704be514959de44ff1bc7f875d3403c406e728cb9ee948d5725997d",
-      "username": "n4",
-      "password": "n4",
-      "slowdns": {
-        "resolver": "8.8.8.8",
-        "local_port": 2222
-      },
-      "tls": {
-        "enabled": false,
-        "insecure": false,
-        "fragment": false
-      }
-    }
-  ]
+  "servers": []
 }
