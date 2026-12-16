@@ -13,9 +13,6 @@
       "tls": {
         "server_name": "sgp.ooreedoo.click",
         "insecure": false,
-        "alpn": [
-          "cloudflare-ech.com+https:\/\/dns.alidns.com\/dns-query"
-        ],
         "fragment": false,
         "utls": {
           "enabled": true,
