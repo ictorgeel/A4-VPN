@@ -4,66 +4,6 @@
       "accessTier": "VIP",
       "protocol": "VLESS",
       "type": "vless",
-      "tag": "Singapore_VIP",
-      "server": "170.114.45.229",
-      "server_port": 443,
-      "enabled": true,
-      "uuid": "4c451e6b-2761-4842-bedb-492a5ce02cc0",
-      "encryption": "none",
-      "tls": {
-        "server_name": "sgp.ooreedoo.click",
-        "insecure": false,
-        "fragment": false,
-        "utls": {
-          "enabled": true,
-          "fingerprint": "chrome"
-        },
-        "enabled": true
-      },
-      "transport": {
-        "type": "ws",
-        "path": "\/api",
-        "headers": {
-          "Host": "sgp.ooreedoo.click"
-        }
-      }
-    },
-    {
-      "accessTier": "VIP",
-      "protocol": "VLESS",
-      "type": "vless",
-      "tag": "ထိုင်း",
-      "server": "170.114.45.229",
-      "server_port": 443,
-      "enabled": true,
-      "uuid": "039834ce-b951-4867-829f-065f63ef4f4b\/api",
-      "encryption": "none",
-      "tls": {
-        "server_name": "game.ooreedoo.click",
-        "insecure": false,
-        "fragment": false,
-        "utls": {
-          "enabled": true,
-          "fingerprint": "chrome"
-        },
-        "enabled": true,
-        "alpn": [
-          "h2",
-          "http\/1.1"
-        ]
-      },
-      "transport": {
-        "type": "ws",
-        "path": "\/api",
-        "headers": {
-          "Host": "game.ooreedoo.click"
-        }
-      }
-    },
-    {
-      "accessTier": "VIP",
-      "protocol": "VLESS",
-      "type": "vless",
       "tag": "United States_VIP",
       "server": "170.114.45.229",
       "server_port": 443,
