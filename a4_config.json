@@ -12,9 +12,8 @@
       "encryption": "none",
       "tls": {
         "server_name": "sgp.ooreedoo.click",
-        "insecure": true,
+        "insecure": false,
         "alpn": [
-          "http\/1.1",
           "cloudflare-ech.com+https:\/\/dns.alidns.com\/dns-query"
         ],
         "fragment": false,
