@@ -3,12 +3,12 @@
     {
       "protocol": "SS",
       "type": "ss",
-      "tag": "US FREE 2",
-      "server": "23.230.52.119",
-      "server_port": 42878,
+      "tag": "US FREE 2G\/3G\/4G",
+      "server": "47.252.55.32",
+      "server_port": 20001,
       "enabled": true,
       "method": "chacha20-ietf-poly1305",
-      "password": "ijoUwfdnkz7mX4pWdkSpmEixTZCt2TRm1JDr4BSaBAWkLxYGoXBHXadFKY5D5ZfoVTwqsx46jCmEUDnQUizJDYrM7B5anhnu",
+      "password": "PWpjPo3tqhPN4yRZ",
       "tls": {
         "enabled": false,
         "insecure": false,
