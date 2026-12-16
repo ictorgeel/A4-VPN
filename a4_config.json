@@ -106,6 +106,18 @@
           "Host": "usap.ooreedoo.click"
         }
       }
+    },
+    {
+      "accessTier": "Free",
+      "protocol": "Shadowsocks",
+      "type": "shadowsocks",
+      "tag": "All Sim & Wifi",
+      "server": "103.253.72.22",
+      "server_port": 44187,
+      "enabled": true,
+      "method": "chacha20-ietf-poly1305",
+      "cipher": "chacha20-ietf-poly1305",
+      "password": "YX5\/cC3i6Hdda5K7DUvwDtLwBsPVGHJ1dDLwMRa266w="
     }
   ]
 }
