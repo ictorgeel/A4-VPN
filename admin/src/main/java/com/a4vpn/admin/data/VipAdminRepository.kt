@@ -20,7 +20,7 @@ class VipAdminRepository {
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            if (code !in 200..299) throw apiError(code)
+            if (code !in 200..299) throw apiError(code, "devices")
             val json = JSONObject(body)
             val summaryJson = json.optJSONObject("summary") ?: JSONObject()
             val summary = AdminDeviceSummary(summaryJson.optInt("totalUsers"), summaryJson.optInt("activeToday"), summaryJson.optInt("vipCount"))
@@ -46,7 +46,7 @@ class VipAdminRepository {
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val json = runCatching { JSONObject(stream?.bufferedReader()?.use { it.readText() }.orEmpty()) }.getOrElse { JSONObject() }
-            if (code !in 200..299) throw apiError(code)
+            if (code !in 200..299) throw apiError(code, action)
             VipAdminResult(json.optString("status", "unknown"), json.optBoolean("active", false), json.optString("expiresAt").takeIf { it.isNotBlank() && it != "null" })
         } finally { connection.disconnect() }
     }
@@ -66,8 +66,8 @@ class VipAdminRepository {
         }
     }
 
-    private fun apiError(code: Int) = IOException(when (code) {
-        401 -> "Admin API key was rejected"
+    private fun apiError(code: Int, endpoint: String) = IOException(when (code) {
+        401 -> "VIP API returned HTTP 401 for POST /api/v1/admin/$endpoint. Check the VIP API key saved in Settings; GitHub connection status is separate."
         400 -> "Device ID or duration is invalid"
         else -> "VIP API request failed (HTTP $code)"
     })

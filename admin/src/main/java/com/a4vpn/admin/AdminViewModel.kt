@@ -106,7 +106,7 @@ class AdminViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _state.value = s.copy(busy = true, error = null, message = null)
             runCatching { api.testConnection(s.settings, s.token) }.onSuccess { remote ->
-                applyRemote(remote, "Connection successful: read/write access confirmed")
+                applyRemote(remote, "GitHub connection successful: read/write access confirmed")
                 store.save(_state.value.settings, _state.value.token)
             }.onFailure { e -> _state.value = _state.value.copy(busy = false, error = e.message ?: "Connection test failed") }
         }
