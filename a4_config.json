@@ -61,54 +61,6 @@
           "Host": "free-server.techsonic.dev"
         }
       }
-    },
-    {
-      "protocol": "VMESS",
-      "type": "vmess",
-      "tag": "Ruijie Old Free 1",
-      "server": "us-la-001.superfast-vpn.com",
-      "server_port": 80,
-      "enabled": true,
-      "uuid": "4b2c5a77-0362-4738-b2cf-d6055cf4e267",
-      "alter_id": 0,
-      "security": "chacha20-poly1305",
-      "tls": {
-        "enabled": false,
-        "insecure": false,
-        "sni": "portal-as.ruijienetworks.com",
-        "fragment": false
-      },
-      "transport": {
-        "type": "ws",
-        "path": "\/EvJPvg6Mo9rFVcmjaQV2",
-        "headers": {
-          "Host": "portal-as.ruijienetworks.com"
-        }
-      }
-    },
-    {
-      "protocol": "VMESS",
-      "type": "vmess",
-      "tag": "Ruijie Old Free 2",
-      "server": "us-la-001.superfast-vpn.com",
-      "server_port": 80,
-      "enabled": true,
-      "uuid": "4b2c5a77-0362-4738-b2cf-d6055cf4e267",
-      "alter_id": 0,
-      "security": "chacha20-poly1305",
-      "tls": {
-        "enabled": false,
-        "insecure": false,
-        "sni": "portal-as.ruijienetworks.com",
-        "fragment": false
-      },
-      "transport": {
-        "type": "ws",
-        "path": "\/EvJPvg6Mo9rFVcmjaQV2",
-        "headers": {
-          "Host": "portal-as.ruijienetworks.com"
-        }
-      }
     }
   ]
 }
