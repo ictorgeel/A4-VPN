@@ -49,7 +49,10 @@
           "enabled": true,
           "fingerprint": "chrome"
         },
-        "enabled": true
+        "enabled": true,
+        "alpn": [
+          "http\/1.1"
+        ]
       },
       "transport": {
         "type": "ws",
