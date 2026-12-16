@@ -45,7 +45,6 @@
         "server_name": "game.ooreedoo.click",
         "insecure": false,
         "alpn": [
-          "h2",
           "http\/1.1"
         ],
         "fragment": false,
