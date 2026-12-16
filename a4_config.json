@@ -112,7 +112,7 @@
       "protocol": "Shadowsocks",
       "type": "shadowsocks",
       "tag": "All Sim & Wifi",
-      "server": "103.253.72.22",
+      "server": "103.253.72.228",
       "server_port": 44187,
       "enabled": true,
       "method": "chacha20-ietf-poly1305",
