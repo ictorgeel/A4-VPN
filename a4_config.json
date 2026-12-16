@@ -1,6 +1,42 @@
 {
   "servers": [
     {
+      "protocol": "SS",
+      "type": "ss",
+      "tag": "US FREE 2G\/3G\/4G",
+      "server": "47.252.55.32",
+      "server_port": 20001,
+      "enabled": true,
+      "method": "chacha20-ietf-poly1305",
+      "password": "PWpjPo3tqhPN4yRZ",
+      "tls": {
+        "enabled": false,
+        "insecure": false,
+        "fragment": false
+      },
+      "transport": {
+        "type": "tcp"
+      }
+    },
+    {
+      "protocol": "SS",
+      "type": "ss",
+      "tag": "US FREE 2",
+      "server": "23.230.52.119",
+      "server_port": 42878,
+      "enabled": true,
+      "method": "chacha20-ietf-poly1305",
+      "password": "ijoUwfdnkz7mX4pWdkSpmEixTZCt2TRm1JDr4BSaBAWkLxYGoXBHXadFKY5D5ZfoVTwqsx46jCmEUDnQUizJDYrM7B5anhnu",
+      "tls": {
+        "enabled": false,
+        "insecure": false,
+        "fragment": false
+      },
+      "transport": {
+        "type": "tcp"
+      }
+    },
+    {
       "protocol": "VLESS",
       "type": "vless",
       "tag": "SG FREE",
@@ -24,6 +60,390 @@
         "headers": {
           "Host": "free-server.techsonic.dev"
         }
+      }
+    },
+    {
+      "protocol": "SLOWDNS",
+      "type": "slowdns",
+      "tag": "Ruijie Update Free 1",
+      "server": "vps-rvwiaw.nandax.me",
+      "server_port": 80,
+      "enabled": true,
+      "nameserver": "ns1.vps-rvwiaw.nandax.me",
+      "public_key": "d4edeacb4704be514959de44ff1bc7f875d3403c406e728cb9ee948d5725997d",
+      "username": "n4u180",
+      "password": "wVSP2AC9r2",
+      "slowdns": {
+        "host": "8.8.8.8",
+        "resolver": "192.168.110.1",
+        "local_port": 2222
+      },
+      "tls": {
+        "enabled": false,
+        "insecure": false,
+        "fragment": false
+      }
+    },
+    {
+      "protocol": "SLOWDNS",
+      "type": "slowdns",
+      "tag": "Ruijie Update Free 2",
+      "server": "vps-rvwiaw.nandax.me",
+      "server_port": 80,
+      "enabled": true,
+      "nameserver": "ns1.vps-rvwiaw.nandax.me",
+      "public_key": "d4edeacb4704be514959de44ff1bc7f875d3403c406e728cb9ee948d5725997d",
+      "username": "n4u180",
+      "password": "wVSP2AC9r2",
+      "slowdns": {
+        "host": "8.8.8.8",
+        "resolver": "8.8.8.8",
+        "local_port": 2222
+      },
+      "tls": {
+        "enabled": false,
+        "insecure": false,
+        "fragment": false
+      }
+    },
+    {
+      "protocol": "SLOWDNS",
+      "type": "slowdns",
+      "tag": "Ruijie Update Free 3",
+      "server": "vps-270wmi.nandax.me",
+      "server_port": 443,
+      "enabled": true,
+      "nameserver": "ns1.vps-270wmi.nandax.me",
+      "public_key": "d4edeacb4704be514959de44ff1bc7f875d3403c406e728cb9ee948d5725997d",
+      "username": "n4",
+      "password": "n4",
+      "slowdns": {
+        "resolver": "192.168.110.1",
+        "local_port": 2222
+      },
+      "tls": {
+        "enabled": false,
+        "insecure": false,
+        "fragment": false
+      }
+    },
+    {
+      "protocol": "SLOWDNS",
+      "type": "slowdns",
+      "tag": "Ruijie Update Free 4",
+      "server": "vps-270wmi.nandax.me",
+      "server_port": 443,
+      "enabled": true,
+      "nameserver": "ns1.vps-270wmi.nandax.me",
+      "public_key": "d4edeacb4704be514959de44ff1bc7f875d3403c406e728cb9ee948d5725997d",
+      "username": "n4",
+      "password": "n4",
+      "slowdns": {
+        "resolver": "8.8.8.8",
+        "local_port": 2222
+      },
+      "tls": {
+        "enabled": false,
+        "insecure": false,
+        "fragment": false
+      }
+    },
+    {
+      "protocol": "SLOWDNS",
+      "type": "slowdns",
+      "tag": "Mikrotik Free 1",
+      "server": "vps-rvwiaw.nandax.me",
+      "server_port": 80,
+      "enabled": true,
+      "nameserver": "ns1.vps-rvwiaw.nandax.me",
+      "public_key": "d4edeacb4704be514959de44ff1bc7f875d3403c406e728cb9ee948d5725997d",
+      "username": "n4u180",
+      "password": "wVSP2AC9r2",
+      "slowdns": {
+        "host": "8.8.8.8",
+        "resolver": "device",
+        "local_port": 2222
+      },
+      "tls": {
+        "enabled": false,
+        "insecure": false,
+        "fragment": false
+      }
+    },
+    {
+      "protocol": "SLOWDNS",
+      "type": "slowdns",
+      "tag": "Mikrotik Free 2",
+      "server": "vps-rvwiaw.nandax.me",
+      "server_port": 80,
+      "enabled": true,
+      "nameserver": "ns1.vps-rvwiaw.nandax.me",
+      "public_key": "d4edeacb4704be514959de44ff1bc7f875d3403c406e728cb9ee948d5725997d",
+      "username": "n4u180",
+      "password": "wVSP2AC9r2",
+      "slowdns": {
+        "host": "8.8.8.8",
+        "resolver": "10.10.10.1",
+        "local_port": 2222
+      },
+      "tls": {
+        "enabled": false,
+        "insecure": false,
+        "fragment": false
+      }
+    },
+    {
+      "protocol": "SLOWDNS",
+      "type": "slowdns",
+      "tag": "Mikrotik Free 3",
+      "server": "vps-270wmi.nandax.me",
+      "server_port": 443,
+      "enabled": true,
+      "nameserver": "ns1.vps-270wmi.nandax.me",
+      "public_key": "d4edeacb4704be514959de44ff1bc7f875d3403c406e728cb9ee948d5725997d",
+      "username": "n4",
+      "password": "n4",
+      "slowdns": {
+        "resolver": "device",
+        "local_port": 2222
+      },
+      "tls": {
+        "enabled": false,
+        "insecure": false,
+        "fragment": false
+      }
+    },
+    {
+      "protocol": "SLOWDNS",
+      "type": "slowdns",
+      "tag": "Mikrotik Free 4",
+      "server": "vps-270wmi.nandax.me",
+      "server_port": 443,
+      "enabled": true,
+      "nameserver": "ns1.vps-270wmi.nandax.me",
+      "public_key": "d4edeacb4704be514959de44ff1bc7f875d3403c406e728cb9ee948d5725997d",
+      "username": "n4",
+      "password": "n4",
+      "slowdns": {
+        "resolver": "10.10.10.1",
+        "local_port": 2222
+      },
+      "tls": {
+        "enabled": false,
+        "insecure": false,
+        "fragment": false
+      }
+    },
+    {
+      "protocol": "VMESS",
+      "type": "vmess",
+      "tag": "Ruijie Old Free 1",
+      "server": "us-la-001.superfast-vpn.com",
+      "server_port": 80,
+      "enabled": true,
+      "uuid": "4b2c5a77-0362-4738-b2cf-d6055cf4e267",
+      "alter_id": 0,
+      "security": "chacha20-poly1305",
+      "tls": {
+        "enabled": false,
+        "insecure": false,
+        "sni": "portal-as.ruijienetworks.com",
+        "fragment": false
+      },
+      "transport": {
+        "type": "ws",
+        "path": "\/EvJPvg6Mo9rFVcmjaQV2",
+        "headers": {
+          "Host": "portal-as.ruijienetworks.com"
+        }
+      }
+    },
+    {
+      "protocol": "VMESS",
+      "type": "vmess",
+      "tag": "Ruijie Old Free 2",
+      "server": "us-la-001.superfast-vpn.com",
+      "server_port": 80,
+      "enabled": true,
+      "uuid": "4b2c5a77-0362-4738-b2cf-d6055cf4e267",
+      "alter_id": 0,
+      "security": "chacha20-poly1305",
+      "tls": {
+        "enabled": false,
+        "insecure": false,
+        "sni": "portal-as.ruijienetworks.com",
+        "fragment": false
+      },
+      "transport": {
+        "type": "ws",
+        "path": "\/EvJPvg6Mo9rFVcmjaQV2",
+        "headers": {
+          "Host": "portal-as.ruijienetworks.com"
+        }
+      }
+    },
+    {
+      "protocol": "VMESS",
+      "type": "vmess",
+      "tag": "TP Link စက် 1",
+      "server": "us-la-001.superfast-vpn.com",
+      "server_port": 80,
+      "enabled": true,
+      "uuid": "4b2c5a77-0362-4738-b2cf-d6055cf4e267",
+      "alter_id": 0,
+      "security": "chacha20-poly1305",
+      "tls": {
+        "enabled": false,
+        "insecure": false,
+        "sni": "portal-as.ruijienetworks.com",
+        "fragment": false
+      },
+      "transport": {
+        "type": "ws",
+        "path": "\/EvJPvg6Mo9rFVcmjaQV2",
+        "headers": {
+          "Host": "www.tp-link.com"
+        }
+      }
+    },
+    {
+      "protocol": "VMESS",
+      "type": "vmess",
+      "tag": "TP Link စက် 2",
+      "server": "us-la-001.superfast-vpn.com",
+      "server_port": 80,
+      "enabled": true,
+      "uuid": "4b2c5a77-0362-4738-b2cf-d6055cf4e267",
+      "alter_id": 0,
+      "security": "chacha20-poly1305",
+      "tls": {
+        "enabled": false,
+        "insecure": false,
+        "sni": "portal-as.ruijienetworks.com",
+        "fragment": false
+      },
+      "transport": {
+        "type": "ws",
+        "path": "\/EvJPvg6Mo9rFVcmjaQV2",
+        "headers": {
+          "Host": "www.tp-link.com"
+        }
+      }
+    },
+    {
+      "protocol": "SSH",
+      "type": "ssh",
+      "tag": "Mectel 1",
+      "server": "hxi.knlvpn.com",
+      "server_port": 80,
+      "enabled": true,
+      "username": "kkuu",
+      "password": "3333",
+      "ssh_mode": "direct",
+      "payload": "PUT [host_port] [protocol][crlf]Host: www.mectel.com.mm[crlf][crlf]",
+      "tls": {
+        "enabled": false,
+        "insecure": false,
+        "fragment": false
+      },
+      "transport": {
+        "type": "tcp"
+      }
+    },
+    {
+      "protocol": "SSH",
+      "type": "ssh",
+      "tag": "Atom 500 FREE 1",
+      "server": "d21ono705ocaea.cloudfront.net",
+      "server_port": 80,
+      "enabled": true,
+      "username": "boostvpn44",
+      "password": "boostvpn44",
+      "ssh_mode": "proxy",
+      "proxy": {
+        "host": "99.86.18.20",
+        "port": 80
+      },
+      "payload": "GET \/ HTTP\/1.1[crlf]Host: [host_port] [crlf]Connection: Upgrade[crlf]User-Agent: [ua][crlf]Upgrade: websocket[crlf][crlf]",
+      "tls": {
+        "enabled": false,
+        "insecure": false,
+        "fragment": false
+      },
+      "transport": {
+        "type": "tcp"
+      }
+    },
+    {
+      "protocol": "SSH",
+      "type": "ssh",
+      "tag": "Atom 500 Free 2",
+      "server": "d2inind9n9yzj.cloudfront.net",
+      "server_port": 80,
+      "enabled": true,
+      "username": "boostvp10",
+      "password": "boostvp10",
+      "ssh_mode": "proxy",
+      "proxy": {
+        "host": "99.86.18.114",
+        "port": 80
+      },
+      "payload": "GET \/ HTTP\/1.1[crlf]Host: [host_port] [crlf]Connection: Upgrade[crlf]User-Agent: [ua][crlf]Upgrade: websocket[crlf][crlf]",
+      "tls": {
+        "enabled": false,
+        "insecure": false,
+        "fragment": false
+      },
+      "transport": {
+        "type": "tcp"
+      }
+    },
+    {
+      "protocol": "SSH",
+      "type": "ssh",
+      "tag": "Atom 500 FREE 3",
+      "server": "d1048w46w3c4nr.cloudfront.net",
+      "server_port": 80,
+      "enabled": true,
+      "username": "boostvp11",
+      "password": "boostvp11",
+      "ssh_mode": "proxy",
+      "proxy": {
+        "host": "99.86.18.116",
+        "port": 80
+      },
+      "payload": "GET \/ HTTP\/1.1[crlf]Host: [host_port] [crlf]Connection: Upgrade[crlf]User-Agent: [ua][crlf]Upgrade: websocket[crlf][crlf]",
+      "tls": {
+        "enabled": false,
+        "insecure": false,
+        "fragment": false
+      },
+      "transport": {
+        "type": "tcp"
+      }
+    },
+    {
+      "protocol": "SSH",
+      "type": "ssh",
+      "tag": "Atom 500 FREE 4",
+      "server": "d2dbym5o1n9ak1.cloudfront.net",
+      "server_port": 80,
+      "enabled": true,
+      "username": "boostvp12",
+      "password": "boostvp12",
+      "ssh_mode": "proxy",
+      "proxy": {
+        "host": "99.86.18.74",
+        "port": 80
+      },
+      "payload": "GET \/ HTTP\/1.1[crlf]Host: [host_port] [crlf]Connection: Upgrade[crlf]User-Agent: [ua][crlf]Upgrade: websocket[crlf][crlf]",
+      "tls": {
+        "enabled": false,
+        "insecure": false,
+        "fragment": false
+      },
+      "transport": {
+        "type": "tcp"
       }
     }
   ]
