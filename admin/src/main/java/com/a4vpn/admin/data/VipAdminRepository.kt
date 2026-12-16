@@ -14,13 +14,13 @@ data class AdminDevicesResult(val summary: AdminDeviceSummary, val devices: List
 
 class VipAdminRepository {
     suspend fun devices(baseUrl: String, key: String): AdminDevicesResult = withContext(Dispatchers.IO) {
-        val connection = openConnection(baseUrl, key, "POST", "devices").apply { doOutput = true }
+        val connection = openConnection(baseUrl, key, "POST", "users").apply { doOutput = true }
         try {
             connection.outputStream.use { it.write("{}".toByteArray(Charsets.UTF_8)) }
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            if (code !in 200..299) throw apiError(code, "devices")
+            if (code !in 200..299) throw apiError(code, "users")
             val json = JSONObject(body)
             val summaryJson = json.optJSONObject("summary") ?: JSONObject()
             val summary = AdminDeviceSummary(summaryJson.optInt("totalUsers"), summaryJson.optInt("activeToday"), summaryJson.optInt("vipCount"))
@@ -67,7 +67,7 @@ class VipAdminRepository {
     }
 
     private fun apiError(code: Int, endpoint: String) = IOException(when (code) {
-        401 -> "VIP API returned HTTP 401 for POST /api/v1/admin/$endpoint. Check the VIP API key saved in Settings; GitHub connection status is separate."
+        401 -> "Admin API key rejected by POST /api/v1/admin/$endpoint (HTTP 401). Check VIP API settings."
         400 -> "Device ID or duration is invalid"
         else -> "VIP API request failed (HTTP $code)"
     })
