@@ -78,6 +78,37 @@
       "method": "chacha20-ietf-poly1305",
       "cipher": "chacha20-ietf-poly1305",
       "password": "siu2fglrco225s49"
+    },
+    {
+      "accessTier": "VIP",
+      "protocol": "VLESS",
+      "type": "vless",
+      "tag": "United States_VIP",
+      "server": "170.114.45.229",
+      "server_port": 443,
+      "enabled": true,
+      "uuid": "33823802-c568-4447-923e-304f05f44c45",
+      "encryption": "none",
+      "tls": {
+        "server_name": "usap.ooreedoo.click",
+        "insecure": false,
+        "alpn": [
+          "http\/1.1"
+        ],
+        "fragment": false,
+        "utls": {
+          "enabled": true,
+          "fingerprint": "chrome"
+        },
+        "enabled": true
+      },
+      "transport": {
+        "type": "ws",
+        "path": "\/api",
+        "headers": {
+          "Host": "usap.ooreedoo.click"
+        }
+      }
     }
   ]
 }
