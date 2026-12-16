@@ -92,9 +92,6 @@
       "tls": {
         "server_name": "usap.ooreedoo.click",
         "insecure": false,
-        "alpn": [
-          "http\/1.1"
-        ],
         "fragment": false,
         "utls": {
           "enabled": true,
