@@ -118,6 +118,29 @@
       "method": "chacha20-ietf-poly1305",
       "cipher": "chacha20-ietf-poly1305",
       "password": "YX5\/cC3i6Hdda5K7DUvwDtLwBsPVGHJ1dDLwMRa266w="
+    },
+    {
+      "accessTier": "Free",
+      "protocol": "VMess",
+      "type": "vmess",
+      "tag": "Singapore",
+      "server": "a.khinwintwah.com",
+      "server_port": 80,
+      "enabled": true,
+      "uuid": "2dfba0e6-61e5-47ac-b605-20dab1f17dba",
+      "alter_id": "0",
+      "tls": {
+        "insecure": false,
+        "fragment": false,
+        "enabled": true
+      },
+      "transport": {
+        "type": "ws",
+        "path": "\/@nkka404",
+        "headers": {
+          "Host": "portal-as.ruijienetworks.com"
+        }
+      }
     }
   ]
 }
