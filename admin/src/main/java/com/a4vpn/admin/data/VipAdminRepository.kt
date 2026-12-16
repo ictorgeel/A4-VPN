@@ -28,7 +28,7 @@ class VipAdminRepository {
             val devices = buildList {
                 if (list != null) for (index in 0 until list.length()) {
                     val item = list.optJSONObject(index) ?: continue
-                    add(AdminDevice(item.optString("deviceId"), item.optString("brand"), item.optString("model"), item.optString("androidVersion"), item.optString("appVersion"), item.optString("selectedServerName"), item.optString("connectedServerName"), item.optBoolean("connected"), item.optString("accessTier", "Free"), item.optString("lastActiveAt")))
+                    add(AdminDevice(item.cleanText("deviceId"), item.cleanText("brand"), item.cleanText("model"), item.cleanText("androidVersion"), item.cleanText("appVersion"), item.cleanText("selectedServerName"), item.cleanText("connectedServerName"), item.optBoolean("connected"), item.cleanText("accessTier").ifBlank { "Free" }, item.cleanText("lastActiveAt")))
                 }
             }
             AdminDevicesResult(summary, devices)
@@ -65,6 +65,10 @@ class VipAdminRepository {
             setRequestProperty("x-admin-key", key.trim())
         }
     }
+
+    private fun JSONObject.cleanText(name: String): String = opt(name)?.toString()?.trim()?.takeUnless {
+        it.isEmpty() || it.equals("null", true) || it.equals("undefined", true) || it.equals("unknown", true)
+    }.orEmpty()
 
     private fun apiError(code: Int, endpoint: String) = IOException(when (code) {
         401 -> "Admin API key rejected by POST /api/v1/admin/$endpoint (HTTP 401). Check VIP API settings."

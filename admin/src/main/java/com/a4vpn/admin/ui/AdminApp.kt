@@ -118,13 +118,13 @@ private fun UsersScreen(vm: AdminViewModel, state: AdminUiState) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(listOf(device.brand, device.model).filter(String::isNotBlank).joinToString(" ").ifBlank { "Unknown device" }, style = MaterialTheme.typography.titleMedium)
+                                Text(listOf(device.brand, device.model).filter(String::isNotBlank).joinToString(" ").ifBlank { "Device details unavailable" }, style = MaterialTheme.typography.titleMedium)
                                 Text("Device ID: ${device.deviceId}", style = MaterialTheme.typography.bodySmall)
                             }
                             AssistChip(onClick = {}, label = { Text(if (device.accessTier.equals("VIP", true)) "VIP" else "Free") })
                         }
-                        Text("Last seen: ${device.lastActiveAt.ifBlank { "Unknown" }}", style = MaterialTheme.typography.bodySmall)
-                        val server = if (device.connected) device.connectedServerName.ifBlank { device.selectedServerName } else device.selectedServerName
+                        Text("Last seen: ${device.lastActiveAt.ifBlank { "—" }}", style = MaterialTheme.typography.bodySmall)
+                        val server = if (device.connected) device.connectedServerName.ifBlank { device.selectedServerName } else ""
                         Text("${if (device.connected) "Connected" else "Not connected"}${server.takeIf(String::isNotBlank)?.let { " · $it" }.orEmpty()}", style = MaterialTheme.typography.bodySmall)
                         Text("Android ${device.androidVersion.ifBlank { "—" }} · App ${device.appVersion.ifBlank { "—" }}", style = MaterialTheme.typography.bodySmall)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
