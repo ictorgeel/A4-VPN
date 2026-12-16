@@ -62,6 +62,7 @@ class VipAdminRepository {
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
             setRequestProperty("Accept", "application/json")
             setRequestProperty("Authorization", "Bearer ${key.trim()}")
+            setRequestProperty("x-admin-key", key.trim())
         }
     }
 
