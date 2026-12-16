@@ -35,32 +35,6 @@
       "transport": {
         "type": "tcp"
       }
-    },
-    {
-      "protocol": "VLESS",
-      "type": "vless",
-      "tag": "SG FREE",
-      "server": "139.162.27.96",
-      "server_port": 2096,
-      "enabled": true,
-      "uuid": "6e59d5c5-7aa3-4c36-a4c4-e3b899525ed2",
-      "encryption": "none",
-      "flow": "",
-      "tls": {
-        "enabled": true,
-        "insecure": false,
-        "allowInsecure": false,
-        "sni": "free-server.techsonic.dev",
-        "fingerprint": "chrome",
-        "fragment": false
-      },
-      "transport": {
-        "type": "ws",
-        "path": "\/free-server.techsonic.dev",
-        "headers": {
-          "Host": "free-server.techsonic.dev"
-        }
-      }
     }
   ]
 }
