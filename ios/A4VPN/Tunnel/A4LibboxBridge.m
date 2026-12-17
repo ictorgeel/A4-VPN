@@ -94,7 +94,7 @@ static NSString *const A4AppGroup = @"group.com.a4vpn.ios";
 - (BOOL)connectSSHAgent:(int32_t *)ret0_ error:(NSError **)error { if (error) *error = [self error:@"SSH agent forwarding is unavailable on iOS"]; return NO; }
 - (LibboxSystemProxyStatus *)getSystemProxyStatus:(NSError **)error { LibboxSystemProxyStatus *status = [[LibboxSystemProxyStatus alloc] init]; status.available = NO; status.enabled = NO; return status; }
 - (BOOL)serviceReload:(NSError **)error {
-    NSDictionary *configuration = self.provider.protocolConfiguration.providerConfiguration;
+    NSDictionary *configuration = ((NETunnelProviderProtocol *)self.provider.protocolConfiguration).providerConfiguration;
     NSString *config = [configuration[@"configContent"] isKindOfClass:NSString.class] ? configuration[@"configContent"] : nil;
     if (!config) { if (error) *error = [self error:@"Missing tunnel configuration"]; return NO; }
     LibboxOverrideOptions *override = [[LibboxOverrideOptions alloc] init];
@@ -146,7 +146,7 @@ static NSString *const A4AppGroup = @"group.com.a4vpn.ios";
     NEPacketTunnelProvider *provider = self.provider;
     if (!provider) { if (error) *error = [self error:@"Tunnel provider is unavailable"]; return NO; }
     NEPacketTunnelNetworkSettings *settings = [[NEPacketTunnelNetworkSettings alloc] initWithTunnelRemoteAddress:@"127.0.0.1"];
-    settings.mtu = @(MAX(576, [options getMTU]));
+    settings.MTU = @(MAX(576, [options getMTU]));
 
     NSMutableArray<NSString *> *v4Addresses = [NSMutableArray array], *v4Masks = [NSMutableArray array];
     id<LibboxRoutePrefixIterator> v4Iterator = [options getInet4Address];
