@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -16,6 +17,10 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.SignalCellularAlt
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -27,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.a4vpn.app.MainViewModel
+import com.a4vpn.app.model.ServerFlags
 
 @Composable
 fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
@@ -67,8 +73,13 @@ fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
         }, color = if (vipActive) MaterialTheme.colorScheme.primary else if (vipChecking) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         if (!connectionError.isNullOrBlank()) Text(connectionError.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         message?.let { Text(it, modifier = Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall) }
+        val regions = visibleServers.groupBy { it.countryCode }.toSortedMap(compareBy(String::isBlank).thenBy { ServerFlags.label(it) })
         LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.padding(top = 10.dp)) {
-            items(visibleServers, key = { it.id }) { server ->
+            regions.forEach { (code, serversInRegion) ->
+                item(key = "region-$code") {
+                    Text("${ServerFlags.emoji(code)}  ${ServerFlags.label(code)} · ${serversInRegion.size}", modifier = Modifier.padding(top = 8.dp, bottom = 2.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                }
+                items(serversInRegion, key = { it.id }) { server ->
                 val isSelected = server.id == selected?.id
                 val locked = server.isVip && !vipActive && !vipChecking
                 Card(
@@ -91,7 +102,12 @@ fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
                                 Text(server.validationError ?: t("unavailable"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
                             }
                         }
-                        if (isSelected) Text(t("selected"), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (server.flagUrl.startsWith("https://")) AsyncImage(model = server.flagUrl, contentDescription = "${ServerFlags.label(server.countryCode)} flag", modifier = Modifier.size(30.dp), contentScale = ContentScale.Crop)
+                            else Text(server.flag.ifBlank { ServerFlags.emoji(server.countryCode) }, style = MaterialTheme.typography.titleLarge)
+                            androidx.compose.material3.Icon(Icons.Default.SignalCellularAlt, contentDescription = "Signal strength", tint = MaterialTheme.colorScheme.primary)
+                            if (isSelected) Text(t("selected"), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }

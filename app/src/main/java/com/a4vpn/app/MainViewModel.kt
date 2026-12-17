@@ -18,6 +18,9 @@ import com.a4vpn.app.vpn.LogStore
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val repository = ServerRepository(app)
@@ -45,8 +48,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val catalogSource = MutableStateFlow(ServerRepository.Source.FALLBACK)
     val catalogFetchedAt = MutableStateFlow(0L)
     val githubToken = MutableStateFlow(preferences.getString(Constants.GITHUB_API_TOKEN_PREF, "").orEmpty())
-    val vipActive = MutableStateFlow(false)
-    val vipExpiresAt = MutableStateFlow<String?>(null)
+    private val cachedVipExpiryMs = preferences.getLong("vip_expiry_ms", 0L)
+    private val cachedVipWasActive = preferences.getBoolean("vip_verified_active", false)
+    val vipActive = MutableStateFlow(cachedVipWasActive && cachedVipExpiryMs > System.currentTimeMillis())
+    val vipExpiresAt = MutableStateFlow(preferences.getString("vip_expiry_iso", null).takeIf { vipActive.value })
     val vipChecking = MutableStateFlow(false)
     val vipMessage = MutableStateFlow("")
 
@@ -74,6 +79,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             IntentFilter(Constants.ACTION_VPN_STATE),
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
+        vipMessage.value = if (vipActive.value) "VIP active · ${vipExpiresAt.value.orEmpty()}" else ""
         refresh(force = false)
         viewModelScope.launch {
             while (true) {
@@ -190,15 +196,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 .onSuccess { status ->
                     vipActive.value = status.active
                     vipExpiresAt.value = status.expiresAt
+                    val expiryMs = status.expiresAt?.let { value -> runCatching {
+                        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSX", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.parse(value)?.time
+                    }.getOrNull() } ?: 0L
+                    preferences.edit().putBoolean("vip_verified_active", status.active && expiryMs > System.currentTimeMillis())
+                        .putLong("vip_expiry_ms", expiryMs).putString("vip_expiry_iso", status.expiresAt).apply()
                     if (!status.active && selected.value?.isVip == true) selected.value = null
                     vipMessage.value = if (status.active) {
                         if (language.value == "en") "VIP active until ${status.expiresAt}" else "VIP သက်တမ်းကုန်ဆုံးချိန် ${status.expiresAt}"
                     } else if (language.value == "en") "VIP inactive or expired" else "VIP အသုံးပြုခွင့် မရှိပါ သို့မဟုတ် သက်တမ်းကုန်ပါပြီ"
                 }
                 .onFailure {
-                    vipActive.value = false
-                    vipExpiresAt.value = null
-                    if (selected.value?.isVip == true) selected.value = null
+                    val stillCached = preferences.getBoolean("vip_verified_active", false) && preferences.getLong("vip_expiry_ms", 0L) > System.currentTimeMillis()
+                    vipActive.value = stillCached
+                    vipExpiresAt.value = if (stillCached) preferences.getString("vip_expiry_iso", null) else null
+                    if (!stillCached && selected.value?.isVip == true) selected.value = null
                     vipMessage.value = if (language.value == "en") "VIP status could not be verified. VIP servers remain locked." else "VIP အခြေအနေစစ်ဆေးမရပါ။ VIP ဆာဗာများကို ပိတ်ထားသည်။"
                 }
             vipChecking.value = false

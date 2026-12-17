@@ -14,6 +14,9 @@ data class Server(
     val outbound: JSONObject,
     val enabled: Boolean = true,
     val validationError: String? = null,
+    val countryCode: String = "",
+    val flag: String = "",
+    val flagUrl: String = "",
 ) {
     val isVip: Boolean get() = plan.equals("VIP", ignoreCase = true) || category.equals("VIP", ignoreCase = true)
     private val uuidPattern = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
@@ -79,6 +82,9 @@ data class Server(
                 outbound = outbound,
                 enabled = !source.has("enabled") || source.optBoolean("enabled", true),
                 validationError = validationError,
+                countryCode = ServerFlags.countryCode(source.optString("country_code").ifBlank { source.optString("countryCode") }, displayName, source.optString("tag")),
+                flag = source.optString("flag").takeUnless { it.equals("null", true) }.orEmpty(),
+                flagUrl = source.optString("flag_url").takeUnless { it.equals("null", true) }.orEmpty(),
             )
         }
 
@@ -266,4 +272,21 @@ data class Server(
             Server(source.optString("id").ifBlank { "server-$index" }, source.optString("Name", "VLESS ${index + 1}"), source.optString("Category", "ဆာဗာအားလုံး"), "အခမဲ့", "VLESS", outbound)
         }.getOrNull()
     }
+}
+
+/** One place to map ISO country codes to native emoji flags and name/tag fallbacks. */
+object ServerFlags {
+    private val known = mapOf("US" to "United States", "SG" to "Singapore", "JP" to "Japan", "NL" to "Netherlands", "DE" to "Germany", "GB" to "United Kingdom", "FR" to "France", "CA" to "Canada", "AU" to "Australia", "HK" to "Hong Kong", "KR" to "South Korea", "IN" to "India", "TH" to "Thailand", "MM" to "Myanmar", "ID" to "Indonesia", "TR" to "Turkey", "CH" to "Switzerland", "SE" to "Sweden")
+    fun countryCode(explicit: String, name: String, tag: String): String {
+        val code = explicit.trim().uppercase()
+        if (code.matches(Regex("[A-Z]{2}"))) return code
+        val text = "$name $tag".uppercase()
+        return known.entries.firstOrNull { (iso, country) -> Regex("(^|[^A-Z])(?:${iso}|${Regex.escape(country.uppercase())})([^A-Z]|$)").containsMatchIn(text) }?.key.orEmpty()
+    }
+    fun emoji(code: String): String {
+        val value = code.uppercase()
+        if (value.length != 2 || value.any { it !in 'A'..'Z' }) return "🌐"
+        return String(Character.toChars(0x1F1E6 + value[0] - 'A')) + String(Character.toChars(0x1F1E6 + value[1] - 'A'))
+    }
+    fun label(code: String): String = known[code.uppercase()] ?: code.uppercase().ifBlank { "Other regions" }
 }
