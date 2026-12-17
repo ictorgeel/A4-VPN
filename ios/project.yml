@@ -35,6 +35,9 @@ targets:
     sources:
       - path: A4VPN/Shared
       - path: A4VPN/Tunnel
+    dependencies:
+      - framework: Frameworks/Libbox.xcframework
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.a4vpn.ios.packet-tunnel
