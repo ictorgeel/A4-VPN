@@ -1,0 +1,25 @@
+name: Build A4 VPN iOS (unsigned)
+on:
+  workflow_dispatch:
+  push:
+    branches: [a4-vpn-ios-test]
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v6
+        with: { go-version: '1.26.11', cache: false }
+      - name: Build official GPLv3 Libbox XCFramework
+        run: ./ios/scripts/build-libbox.sh
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project and build simulator app
+        run: |
+          cd ios
+          xcodegen generate
+          xcodebuild -project A4VPN.xcodeproj -scheme A4VPN -sdk iphonesimulator -configuration Debug -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: a4-ios-simulator-app
+          path: ios/build/Build/Products/Debug-iphonesimulator/A4VPN.app

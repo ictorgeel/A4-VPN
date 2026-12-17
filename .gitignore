@@ -3,3 +3,7 @@ local.properties
 app/build/
 app/libs/libbox.aar
 .DS_Store
+# Generated iOS project/core artifacts
+ios/Frameworks/Libbox.xcframework/
+ios/A4VPN.xcodeproj/
+ios/Resources-SINGBOX-LICENSE.txt

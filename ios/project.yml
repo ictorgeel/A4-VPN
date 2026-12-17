@@ -1,0 +1,54 @@
+name: A4VPN
+options:
+  bundleIdPrefix: com.a4vpn
+  deploymentTarget:
+    iOS: "15.0"
+settings:
+  base:
+    SWIFT_VERSION: 5.9
+    IPHONEOS_DEPLOYMENT_TARGET: 15.0
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+    PRODUCT_BUNDLE_IDENTIFIER: com.a4vpn.ios
+    INFOPLIST_KEY_CFBundleDisplayName: A4 VPN
+targets:
+  A4VPN:
+    type: application
+    platform: iOS
+    sources:
+      - path: A4VPN/Shared
+      - path: A4VPN/App
+      - path: A4VPN/Resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.a4vpn.ios
+        INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsArbitraryLoads: NO
+        INFOPLIST_KEY_UIUserInterfaceStyle: Automatic
+    entitlements:
+      path: A4VPN/App/A4VPN.entitlements
+    dependencies:
+      - target: A4VPNPacketTunnel
+  A4VPNPacketTunnel:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: A4VPN/Shared
+      - path: A4VPN/Tunnel
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.a4vpn.ios.packet-tunnel
+        INFOPLIST_KEY_CFBundleDisplayName: A4 VPN Tunnel
+        APPLICATION_EXTENSION_API_ONLY: YES
+    info:
+      path: A4VPN/Tunnel/Info.plist
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.networkextension.packet-tunnel
+          NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).PacketTunnelProvider"
+    entitlements:
+      path: A4VPN/Tunnel/Tunnel.entitlements
+      properties:
+        com.apple.developer.networking.networkextension:
+          - packet-tunnel-provider
+        com.apple.security.application-groups:
+          - group.com.a4vpn.ios

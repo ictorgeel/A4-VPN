@@ -126,7 +126,8 @@ private fun UsersScreen(vm: AdminViewModel, state: AdminUiState) {
                         Text("Last seen: ${device.lastActiveAt.ifBlank { "—" }}", style = MaterialTheme.typography.bodySmall)
                         val server = if (device.connected) device.connectedServerName.ifBlank { device.selectedServerName } else ""
                         Text("${if (device.connected) "Connected" else "Not connected"}${server.takeIf(String::isNotBlank)?.let { " · $it" }.orEmpty()}", style = MaterialTheme.typography.bodySmall)
-                        Text("Android ${device.androidVersion.ifBlank { "—" }} · App ${device.appVersion.ifBlank { "—" }}", style = MaterialTheme.typography.bodySmall)
+                        val osName = if (device.brand.equals("Apple", ignoreCase = true)) "iOS" else "Android"
+                        Text("$osName ${device.androidVersion.ifBlank { "—" }} · App ${device.appVersion.ifBlank { "—" }}", style = MaterialTheme.typography.bodySmall)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                             OutlinedButton(onClick = { vm.grantDevice(device.deviceId) }, enabled = !state.vipBusy) { Text("Grant 1 hour") }
                             Spacer(Modifier.padding(3.dp))
