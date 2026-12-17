@@ -111,6 +111,7 @@ fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
                     }
                 }
             }
+            }
         }
     }
 }

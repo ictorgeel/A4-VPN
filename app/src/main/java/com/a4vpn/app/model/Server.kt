@@ -286,7 +286,7 @@ object ServerFlags {
     fun emoji(code: String): String {
         val value = code.uppercase()
         if (value.length != 2 || value.any { it !in 'A'..'Z' }) return "🌐"
-        return String(Character.toChars(0x1F1E6 + value[0] - 'A')) + String(Character.toChars(0x1F1E6 + value[1] - 'A'))
+        return String(Character.toChars(0x1F1E6 + (value[0].code - 'A'.code))) + String(Character.toChars(0x1F1E6 + (value[1].code - 'A'.code)))
     }
     fun label(code: String): String = known[code.uppercase()] ?: code.uppercase().ifBlank { "Other regions" }
 }
