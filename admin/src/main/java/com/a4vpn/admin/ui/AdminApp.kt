@@ -124,8 +124,9 @@ private fun UsersScreen(vm: AdminViewModel, state: AdminUiState) {
                             AssistChip(onClick = {}, label = { Text(if (device.accessTier.equals("VIP", true)) "VIP" else "Free") })
                         }
                         Text("Last seen: ${device.lastActiveAt.ifBlank { "—" }}", style = MaterialTheme.typography.bodySmall)
-                        val server = if (device.connected) device.connectedServerName.ifBlank { device.selectedServerName } else ""
-                        Text("${if (device.connected) "Connected" else "Not connected"}${server.takeIf(String::isNotBlank)?.let { " · $it" }.orEmpty()}", style = MaterialTheme.typography.bodySmall)
+                        val server = if (device.connected) device.connectedServerName.ifBlank { device.selectedServerName } else device.selectedServerName
+                        val serverStatus = if (device.connected) "Connected" else if (server.isNotBlank()) "Not connected · selected: $server" else "Not connected"
+                        Text(serverStatus, style = MaterialTheme.typography.bodySmall)
                         val osName = if (device.brand.equals("Apple", ignoreCase = true)) "iOS" else "Android"
                         Text("$osName ${device.androidVersion.ifBlank { "—" }} · App ${device.appVersion.ifBlank { "—" }}", style = MaterialTheme.typography.bodySmall)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
