@@ -17,6 +17,11 @@ jobs:
           "$(go env GOPATH)/bin/gomobile" init
       - name: Build official GPLv3 Libbox XCFramework
         run: ./ios/scripts/build-libbox.sh
+      - name: Upload Libbox XCFramework for integration validation
+        uses: actions/upload-artifact@v4
+        with:
+          name: a4-libbox-xcframework
+          path: ios/Frameworks/Libbox.xcframework
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate Xcode project and build simulator app
