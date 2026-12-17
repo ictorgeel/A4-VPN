@@ -43,6 +43,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.a4vpn.ios.packet-tunnel
         INFOPLIST_KEY_CFBundleDisplayName: A4 VPN Tunnel
         APPLICATION_EXTENSION_API_ONLY: YES
+        SWIFT_OBJC_BRIDGING_HEADER: A4VPN/Tunnel/A4LibboxBridge.h
     info:
       path: A4VPN/Tunnel/Info.plist
       properties:
