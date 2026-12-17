@@ -12,4 +12,4 @@ Requirements: macOS with Xcode 16+, Go matching the pinned sing-box builder requ
 
 ## GPLv3
 
-The sing-box core is built from the pinned upstream `SagerNet/sing-box` tag `v1.14.7`. Its GPLv3 license and notices are retained in the generated framework build output; review `ios/Resources-SINGBOX-LICENSE.txt` after running the build script and include the corresponding source offer/source materials when distributing the app. The sing-box project additionally restricts use of its name/association; A4 VPN does not claim to be an official SagerNet product.
+The sing-box core is built from the pinned upstream `SagerNet/sing-box` tag `v1.14.7`. Its GPLv3 license and notices are retained in `ios/A4VPN/Resources/SINGBOX-LICENSE.txt`; the build script refreshes that file from the exact pinned source. Include the corresponding source offer/source materials when distributing the app. The sing-box project additionally restricts use of its name/association; A4 VPN does not claim to be an official SagerNet product.
