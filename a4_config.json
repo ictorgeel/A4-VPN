@@ -19,24 +19,6 @@
       }
     },
     {
-      "protocol": "SS",
-      "type": "ss",
-      "tag": "US FREE 2",
-      "server": "23.230.52.119",
-      "server_port": 42878,
-      "enabled": true,
-      "method": "chacha20-ietf-poly1305",
-      "password": "ijoUwfdnkz7mX4pWdkSpmEixTZCt2TRm1JDr4BSaBAWkLxYGoXBHXadFKY5D5ZfoVTwqsx46jCmEUDnQUizJDYrM7B5anhnu",
-      "tls": {
-        "enabled": false,
-        "insecure": false,
-        "fragment": false
-      },
-      "transport": {
-        "type": "tcp"
-      }
-    },
-    {
       "accessTier": "VIP",
       "protocol": "VLESS",
       "type": "vless",
