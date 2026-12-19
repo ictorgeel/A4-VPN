@@ -15,10 +15,10 @@ object AppStrings {
         "connecting_server" to "Connecting to server…", "ready" to "Ready to connect", "connected_server" to "Connected server", "selected_server" to "Selected server",
         "choose_server" to "Choose a server", "no_server_selected" to "Choose a server before connecting.",
         "download_speed" to "Download speed", "upload_speed" to "Upload speed", "downloaded" to "Downloaded", "uploaded" to "Uploaded",
-        "select_server_title" to "Choose a server", "available_servers" to "%1$d servers available", "loading" to "Loading…", "refresh" to "Refresh",
+        "select_server_title" to "Choose a server", "available_servers" to "%1\$d servers available", "loading" to "Loading…", "refresh" to "Refresh",
         "unavailable" to "This server is unavailable.", "selected" to "SELECTED", "free" to "Free", "vip" to "VIP", "other_regions" to "Other regions",
         "disconnect_before_switching" to "Disconnect from the VPN before switching servers.", "vip_checking" to "Checking VIP access…",
-        "vip_active_until" to "Active · expires %1$s", "vip_active" to "VIP access is active", "vip_inactive" to "VIP access is not active",
+        "vip_active_until" to "Active · expires %1\$s", "vip_active" to "VIP access is active", "vip_inactive" to "VIP access is not active",
         "vip_locked_connect" to "VIP locked · verify access in Settings to connect", "vip_locked_card" to "Locked · VIP access required",
         "vip_check_failed" to "Could not verify VIP access. Check your connection and retry.", "vip_expired" to "VIP access is locked or expired. Refresh your status.",
         "check_vip" to "Check VIP status", "refresh_vip" to "Refresh VIP status", "vip_status_title" to "VIP access",
@@ -32,10 +32,10 @@ object AppStrings {
         "language_setting" to "Language", "myanmar" to "မြန်မာ", "english" to "English", "device_id" to "Device ID",
         "device_id_unavailable" to "Unavailable", "copy_device_id" to "Copy device ID", "device_id_copied" to "Device ID copied",
         "appearance" to "Appearance", "light_mode" to "Light", "dark_mode" to "Dark", "contact" to "Contact",
-        "contact_telegram" to "Contact us on Telegram", "app_version" to "Version %1$s", "copy_logs" to "Copy logs", "back" to "Back",
+        "contact_telegram" to "Contact us on Telegram", "app_version" to "Version %1\$s", "copy_logs" to "Copy logs", "back" to "Back",
         "choose_server_title" to "Choose a server", "fetching" to "Refreshing…", "refresh_servers" to "Refresh server list",
         "online_list" to "Online list", "saved_list" to "Saved list", "default_list" to "Default list", "last_fetched" to "Last updated",
-        "country_flag_description" to "%1$s flag", "ping" to "Ping", "signal_strength" to "Signal quality", "ping_pending" to "Checking…", "ping_unavailable" to "— ms", "ping_ms" to "%1$d ms",
+        "country_flag_description" to "%1\$s flag", "ping" to "Ping", "signal_strength" to "Signal quality", "ping_pending" to "Checking…", "ping_unavailable" to "— ms", "ping_ms" to "%1\$d ms",
         "notification_connecting" to "Connecting securely…"
     )
 
@@ -46,10 +46,10 @@ object AppStrings {
         "connecting_server" to "ဆာဗာသို့ ချိတ်ဆက်နေသည်…", "ready" to "ချိတ်ဆက်ရန် အသင့်ဖြစ်ပါပြီ", "connected_server" to "ချိတ်ဆက်ထားသော ဆာဗာ", "selected_server" to "ရွေးထားသော ဆာဗာ",
         "choose_server" to "ဆာဗာရွေးပါ", "no_server_selected" to "ချိတ်ဆက်ရန် ဆာဗာကို အရင်ရွေးချယ်ပါ။",
         "download_speed" to "ဒေါင်းလုဒ်အမြန်နှုန်း", "upload_speed" to "အပ်လုဒ်အမြန်နှုန်း", "downloaded" to "ဒေါင်းလုဒ်အသုံးပြုပြီး", "uploaded" to "အပ်လုဒ်အသုံးပြုပြီး",
-        "select_server_title" to "ဆာဗာရွေးရန်", "available_servers" to "ဆာဗာ %1$d ခု ရရှိနိုင်သည်", "loading" to "ဖတ်နေသည်…", "refresh" to "အသစ်ပြန်ယူရန်",
+        "select_server_title" to "ဆာဗာရွေးရန်", "available_servers" to "ဆာဗာ %1\$d ခု ရရှိနိုင်သည်", "loading" to "ဖတ်နေသည်…", "refresh" to "အသစ်ပြန်ယူရန်",
         "unavailable" to "ဤဆာဗာကို အသုံးမပြုနိုင်ပါ။", "selected" to "ရွေးထားသည်", "free" to "အခမဲ့", "vip" to "VIP", "other_regions" to "အခြားဒေသများ",
         "disconnect_before_switching" to "ဆာဗာပြောင်းရန် VPN ကို အရင်ဖြုတ်ပါ။", "vip_checking" to "VIP အသုံးပြုခွင့် စစ်ဆေးနေသည်…",
-        "vip_active_until" to "အသုံးပြုခွင့်ရှိသည် · သက်တမ်းကုန်ချိန် %1$s", "vip_active" to "VIP အသုံးပြုခွင့်ရှိသည်", "vip_inactive" to "VIP အသုံးပြုခွင့်မရှိပါ",
+        "vip_active_until" to "အသုံးပြုခွင့်ရှိသည် · သက်တမ်းကုန်ချိန် %1\$s", "vip_active" to "VIP အသုံးပြုခွင့်ရှိသည်", "vip_inactive" to "VIP အသုံးပြုခွင့်မရှိပါ",
         "vip_locked_connect" to "VIP ဆာဗာပိတ်ထားသည် · ချိတ်ဆက်ရန် ဆက်တင်တွင် အသုံးပြုခွင့်စစ်ပါ", "vip_locked_card" to "ပိတ်ထားသည် · VIP အသုံးပြုခွင့်လိုအပ်သည်",
         "vip_check_failed" to "VIP အသုံးပြုခွင့် မစစ်ဆေးနိုင်ပါ။ အင်တာနက်စစ်ပြီး ထပ်ကြိုးစားပါ။", "vip_expired" to "VIP အသုံးပြုခွင့် ပိတ်ထားသည် သို့မဟုတ် သက်တမ်းကုန်ပါပြီ။ အခြေအနေပြန်စစ်ပါ။",
         "check_vip" to "VIP အခြေအနေစစ်ဆေးရန်", "refresh_vip" to "VIP အခြေအနေပြန်စစ်ရန်", "vip_status_title" to "VIP အသုံးပြုခွင့်",
@@ -63,10 +63,10 @@ object AppStrings {
         "language_setting" to "ဘာသာစကားပြောင်းရန်", "myanmar" to "မြန်မာ", "english" to "English", "device_id" to "စက်အမှတ်အသား",
         "device_id_unavailable" to "မရရှိနိုင်ပါ", "copy_device_id" to "စက်အမှတ်အသား ကူးယူရန်", "device_id_copied" to "စက်အမှတ်အသားကို ကူးယူပြီးပါပြီ",
         "appearance" to "အပြင်အဆင်", "light_mode" to "အလင်းမုဒ်", "dark_mode" to "အမှောင်မုဒ်", "contact" to "ဆက်သွယ်ရန်",
-        "contact_telegram" to "Telegram မှတစ်ဆင့် ဆက်သွယ်ရန်", "app_version" to "ဗားရှင်း %1$s", "copy_logs" to "မှတ်တမ်းကူးရန်", "back" to "နောက်သို့",
+        "contact_telegram" to "Telegram မှတစ်ဆင့် ဆက်သွယ်ရန်", "app_version" to "ဗားရှင်း %1\$s", "copy_logs" to "မှတ်တမ်းကူးရန်", "back" to "နောက်သို့",
         "choose_server_title" to "ဆာဗာရွေးရန်", "fetching" to "အသစ်ယူနေသည်…", "refresh_servers" to "ဆာဗာစာရင်းအသစ်ယူရန်",
         "online_list" to "အွန်လိုင်းစာရင်း", "saved_list" to "သိမ်းထားသောစာရင်း", "default_list" to "မူလစာရင်း", "last_fetched" to "နောက်ဆုံးအသစ်ယူချိန်",
-        "country_flag_description" to "%1$s အလံ", "ping" to "တုံ့ပြန်ချိန်", "signal_strength" to "ဆက်သွယ်မှုအရည်အသွေး", "ping_pending" to "စစ်ဆေးနေသည်…", "ping_unavailable" to "— ms", "ping_ms" to "%1$d ms",
+        "country_flag_description" to "%1\$s အလံ", "ping" to "တုံ့ပြန်ချိန်", "signal_strength" to "ဆက်သွယ်မှုအရည်အသွေး", "ping_pending" to "စစ်ဆေးနေသည်…", "ping_unavailable" to "— ms", "ping_ms" to "%1\$d ms",
         "notification_connecting" to "လုံခြုံစွာ ချိတ်ဆက်နေသည်…"
     )
 
