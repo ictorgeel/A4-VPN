@@ -118,37 +118,6 @@
           "Host": "portal-as.ruijienetworks.com"
         }
       }
-    },
-    {
-      "accessTier": "VIP",
-      "protocol": "VLESS",
-      "type": "vless",
-      "tag": "Singapore_VIP1",
-      "server": "162.159.199.116",
-      "server_port": 443,
-      "enabled": true,
-      "uuid": "2ba3a51f-b974-4ffc-bcb7-c4c3386143cc",
-      "encryption": "none",
-      "tls": {
-        "server_name": "ylt09.www-essence-easycompay.com",
-        "insecure": false,
-        "alpn": [
-          "http\/1.1"
-        ],
-        "fragment": false,
-        "utls": {
-          "enabled": true,
-          "fingerprint": "chrome"
-        },
-        "enabled": true
-      },
-      "transport": {
-        "type": "ws",
-        "path": "NeverCheckFor_YeLinnTunnnOfficial",
-        "headers": {
-          "Host": "ylt09.www-essence-easycompay.com"
-        }
-      }
     }
   ]
 }
