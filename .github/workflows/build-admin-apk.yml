@@ -1,4 +1,4 @@
-name: Build A4 Admin APK
+name: Build A4 Admin and Reseller APKs
 on: [push, workflow_dispatch]
 
 jobs:
@@ -14,9 +14,13 @@ jobs:
         uses: android-actions/setup-android@v4
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
-      - name: Build A4 Admin debug APK
-        run: chmod +x gradlew && ./gradlew :admin:assembleDebug
+      - name: Build A4 Admin and A4 Reseller debug APKs
+        run: chmod +x gradlew && ./gradlew :admin:assembleDebug :reseller:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: a4-admin-debug-apk
+          name: a4-admin-apk
           path: admin/build/outputs/apk/debug/admin-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: a4-reseller-apk
+          path: reseller/build/outputs/apk/debug/reseller-debug.apk
