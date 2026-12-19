@@ -6,7 +6,7 @@ plugins {
 
 android { namespace = "com.a4vpn.app"; compileSdk = 35
     defaultConfig {
-        applicationId = "com.a4vpn.app"; minSdk = 24; targetSdk = 35; versionCode = 1; versionName = "1.0.0"
+        applicationId = "com.a4vpn.app"; minSdk = 24; targetSdk = 35; versionCode = 2; versionName = "1.1.0"
         ndk { abiFilters += "arm64-v8a" }
     }
     buildFeatures { compose = true; buildConfig = true }

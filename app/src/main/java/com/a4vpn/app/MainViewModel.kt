@@ -13,11 +13,22 @@ import androidx.lifecycle.viewModelScope
 import com.a4vpn.app.data.ServerRepository
 import com.a4vpn.app.data.VipEntitlementRepository
 import com.a4vpn.app.model.Server
+import com.a4vpn.app.ui.UiMessage
 import com.a4vpn.app.vpn.A4VpnService
 import com.a4vpn.app.vpn.LogStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
@@ -32,37 +43,40 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val connected = MutableStateFlow(false)
     val connecting = MutableStateFlow(false)
     val connectedServerName = MutableStateFlow<String?>(null)
-    val connectionError = MutableStateFlow<String?>(null)
+    val connectionError = MutableStateFlow<UiMessage?>(null)
     val darkTheme = MutableStateFlow(preferences.getBoolean(Constants.DARK_THEME, false))
     val language = MutableStateFlow(preferences.getString(Constants.LANGUAGE, "my").orEmpty().takeIf { it == "en" || it == "my" } ?: "my")
     val showServers = MutableStateFlow(false)
     val logs = LogStore.lines
     val duration = MutableStateFlow("00:00:00")
-    val speed = MutableStateFlow("ဒေါင်းလုပ် —    အပ်လုဒ် —")
+    val speed = MutableStateFlow("—")
     val downloadSpeed = MutableStateFlow("—")
     val uploadSpeed = MutableStateFlow("—")
     val downloaded = MutableStateFlow("—")
     val uploaded = MutableStateFlow("—")
     val refreshing = MutableStateFlow(false)
-    val catalogMessage = MutableStateFlow<String?>(null)
+    val catalogMessage = MutableStateFlow<UiMessage?>(null)
     val catalogSource = MutableStateFlow(ServerRepository.Source.FALLBACK)
     val catalogFetchedAt = MutableStateFlow(0L)
+    val pingByServerId = MutableStateFlow<Map<String, Long?>>(emptyMap())
     val githubToken = MutableStateFlow(preferences.getString(Constants.GITHUB_API_TOKEN_PREF, "").orEmpty())
     private val cachedVipExpiryMs = preferences.getLong("vip_expiry_ms", 0L)
     private val cachedVipWasActive = preferences.getBoolean("vip_verified_active", false)
     val vipActive = MutableStateFlow(cachedVipWasActive && cachedVipExpiryMs > System.currentTimeMillis())
     val vipExpiresAt = MutableStateFlow(preferences.getString("vip_expiry_iso", null).takeIf { vipActive.value })
     val vipChecking = MutableStateFlow(false)
-    val vipMessage = MutableStateFlow("")
+    val vipMessage = MutableStateFlow(UiMessage(if (vipActive.value) "vip_active" else "vip_inactive"))
 
     private var startedAt = 0L
+    private var pingJob: Job? = null
     private val vpnStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == Constants.ACTION_VPN_STATE) {
                 connected.value = intent.getBooleanExtra(Constants.EXTRA_VPN_CONNECTED, false)
                 connecting.value = false
                 connectedServerName.value = if (connected.value) selected.value?.name else null
-                connectionError.value = intent.getStringExtra(Constants.EXTRA_VPN_ERROR).orEmpty().ifBlank { null }
+                val errorKey = intent.getStringExtra(Constants.EXTRA_VPN_ERROR).orEmpty()
+                connectionError.value = errorKey.takeIf { it.isNotBlank() }?.let { UiMessage(it) }
                 if (connected.value) {
                     startedAt = System.currentTimeMillis()
                     downloadSpeed.value = "0 B/s"
@@ -79,7 +93,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             IntentFilter(Constants.ACTION_VPN_STATE),
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
-        vipMessage.value = if (vipActive.value) "VIP active · ${vipExpiresAt.value.orEmpty()}" else ""
+        vipMessage.value = if (vipActive.value) UiMessage("vip_active_until", listOf(vipExpiresAt.value.orEmpty())) else UiMessage("vip_inactive")
         refresh(force = false)
         viewModelScope.launch {
             while (true) {
@@ -96,7 +110,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (connected.value) {
                     val now = System.currentTimeMillis()
                     val seconds = (now - startedAt) / 1000
-                    duration.value = String.format("%02d:%02d:%02d", seconds / 3600, (seconds % 3600) / 60, seconds % 60)
+                    duration.value = String.format(Locale.ROOT, "%02d:%02d:%02d", seconds / 3600, (seconds % 3600) / 60, seconds % 60)
                     val rx = TrafficStats.getTotalRxBytes()
                     val tx = TrafficStats.getTotalTxBytes()
                     if (rx >= 0 && tx >= 0) {
@@ -109,7 +123,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             val txRate = formatBytes((tx - lastTx).coerceAtLeast(0))
                             downloadSpeed.value = "$rxRate/s"
                             uploadSpeed.value = "$txRate/s"
-                            speed.value = "Д таталт $rxRate/s    ↑ илгээлт $txRate/s"
+                            speed.value = "$rxRate/s · $txRate/s"
                         }
                         downloaded.value = formatBytes((rx - sessionRx).coerceAtLeast(0))
                         uploaded.value = formatBytes((tx - sessionTx).coerceAtLeast(0))
@@ -118,7 +132,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     lastTx = tx
                 } else {
                     duration.value = "00:00:00"
-                    speed.value = "ဒေါင်းလုပ် —    အပ်လုဒ် —"
+                    speed.value = "—"
                     downloadSpeed.value = "—"
                     uploadSpeed.value = "—"
                     downloaded.value = "—"
@@ -146,19 +160,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     catalogSource.value = catalog.source
                     catalogFetchedAt.value = catalog.fetchedAt
                     catalogMessage.value = when {
-                        catalog.warning != null && language.value == "en" -> "Could not refresh the server list. Showing ${if (catalog.source == ServerRepository.Source.CACHE) "the saved list" else "the default list"}."
-                        catalog.warning != null -> catalog.warning
-                        language.value == "en" -> when (catalog.source) {
-                            ServerRepository.Source.REMOTE -> "Server list updated."
-                            ServerRepository.Source.CACHE -> "Using the saved server list."
-                            ServerRepository.Source.FALLBACK -> "Using the default server list."
-                        }
-                        else -> when (catalog.source) {
-                            ServerRepository.Source.REMOTE -> "ဆာဗာစာရင်း အသစ်ရပါပြီ။"
-                            ServerRepository.Source.CACHE -> "သိမ်းထားသော ဆာဗာစာရင်းကို အသုံးပြုနေပါသည်။"
-                            ServerRepository.Source.FALLBACK -> "မူလ ဆာဗာစာရင်းကို အသုံးပြုနေပါသည်။"
-                        }
+                        catalog.warning != null -> UiMessage(catalog.warning)
+                        catalog.source == ServerRepository.Source.REMOTE -> UiMessage("server_list_updated")
+                        catalog.source == ServerRepository.Source.CACHE -> UiMessage("server_list_saved")
+                        else -> UiMessage("server_list_default")
                     }
+                    probePings(catalog.servers)
                     // Replace the selected object too. Keeping the old object here
                     // would make a refreshed server with the same ID reconnect with
                     // stale host, port, UUID, or protocol fields.
@@ -171,7 +178,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                 Intent(getApplication(), A4VpnService::class.java).setAction(Constants.ACTION_DISCONNECT),
                             )
                             connected.value = false
-                            connectionError.value = "ရွေးထားသော ဆာဗာကို စာရင်းမှ ဖယ်ရှားလိုက်ပါပြီ။ VPN ကို ဖြုတ်လိုက်ပါသည်။"
+                            connectionError.value = UiMessage("server_removed_disconnected")
                         }
                     } else if (replacementSelection != null) {
                         selected.value = if (replacementSelection.isVip && !vipActive.value) {
@@ -181,15 +188,42 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         selected.value = servers.value.firstOrNull { !it.isVip && it.enabled && it.connectable }
                     }
                 }
-        .onFailure { error -> catalogMessage.value = if (language.value == "en") "Could not read server list: ${error.message ?: "unknown error"}" else "ဆာဗာစာရင်း ဖတ်၍မရပါ။ ${error.message ?: "အမည်မသိအမှား"}" }
+                .onFailure {
+                    catalogMessage.value = UiMessage("server_list_read_failed")
+                }
             refreshing.value = false
         }
     }
 
+    private fun probePings(items: List<Server>) {
+        pingJob?.cancel()
+        pingByServerId.value = emptyMap()
+        pingJob = viewModelScope.launch {
+            val semaphore = Semaphore(4)
+            val measured = coroutineScope {
+                items.map { server ->
+                    async {
+                        server.id to semaphore.withPermit { measureTcpHandshake(server) }
+                    }
+                }.awaitAll()
+            }
+            pingByServerId.value = measured.toMap()
+        }
+    }
+
+    private suspend fun measureTcpHandshake(server: Server): Long? = withContext(Dispatchers.IO) {
+        val host = server.outbound.optString("server").trim()
+        val port = server.outbound.optInt("server_port", 0)
+        if (host.isBlank() || port !in 1..65535) return@withContext null
+        runCatching {
+            val start = System.nanoTime()
+            Socket().use { it.connect(InetSocketAddress(host, port), 1_500) }
+            ((System.nanoTime() - start) / 1_000_000L).coerceAtLeast(1L)
+        }.getOrNull()
+    }
+
     fun refreshVipStatus() {
         if (vipChecking.value) return
-        // Publish the loading state before launching the coroutine so the first
-        // rendered frame never looks like an authoritative inactive result.
         vipChecking.value = true
         viewModelScope.launch {
             runCatching { checkIn() }
@@ -202,16 +236,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     preferences.edit().putBoolean("vip_verified_active", status.active && expiryMs > System.currentTimeMillis())
                         .putLong("vip_expiry_ms", expiryMs).putString("vip_expiry_iso", status.expiresAt).apply()
                     if (!status.active && selected.value?.isVip == true) selected.value = null
-                    vipMessage.value = if (status.active) {
-                        if (language.value == "en") "VIP active until ${status.expiresAt}" else "VIP သက်တမ်းကုန်ဆုံးချိန် ${status.expiresAt}"
-                    } else if (language.value == "en") "VIP inactive or expired" else "VIP အသုံးပြုခွင့် မရှိပါ သို့မဟုတ် သက်တမ်းကုန်ပါပြီ"
+                    vipMessage.value = if (status.active) UiMessage("vip_active_until", listOf(status.expiresAt.orEmpty())) else UiMessage("vip_inactive")
                 }
                 .onFailure {
                     val stillCached = preferences.getBoolean("vip_verified_active", false) && preferences.getLong("vip_expiry_ms", 0L) > System.currentTimeMillis()
                     vipActive.value = stillCached
                     vipExpiresAt.value = if (stillCached) preferences.getString("vip_expiry_iso", null) else null
                     if (!stillCached && selected.value?.isVip == true) selected.value = null
-                    vipMessage.value = if (language.value == "en") "VIP status could not be verified. VIP servers remain locked." else "VIP အခြေအနေစစ်ဆေးမရပါ။ VIP ဆာဗာများကို ပိတ်ထားသည်။"
+                    vipMessage.value = if (stillCached) UiMessage("vip_active_until", listOf(vipExpiresAt.value.orEmpty())) else UiMessage("vip_check_failed")
                 }
             vipChecking.value = false
         }
@@ -227,17 +259,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun selectServer(server: Server) {
         if (connecting.value || connected.value) {
-            connectionError.value = if (language.value == "en") "Disconnect from the VPN before switching servers." else "ဆာဗာပြောင်းရန် VPN ကို အရင်ဖြုတ်ပါ။"
+            connectionError.value = UiMessage("disconnect_before_switching")
             return
         }
         if (server.isVip && !vipActive.value) {
-            connectionError.value = if (vipChecking.value) {
-                if (language.value == "en") "Checking VIP access. Please wait." else "VIP အသုံးပြုခွင့် စစ်ဆေးနေသည်။ ခဏစောင့်ပါ။"
-            } else if (language.value == "en") "VIP access is required. Verify your VIP status in Settings." else "VIP ဆာဗာအတွက် VIP အသုံးပြုခွင့်လိုအပ်ပါသည်။ ဆက်တင်တွင် စစ်ဆေးပါ။"
+            connectionError.value = UiMessage(if (vipChecking.value) "vip_check_wait" else "vip_expired_select")
             return
         }
         if (!server.enabled || !server.connectable) {
-            connectionError.value = server.validationError ?: if (language.value == "en") "This server is unavailable." else "ဤဆာဗာကို အသုံးမပြုနိုင်ပါ။"
+            connectionError.value = UiMessage(server.validationError ?: "server_unavailable")
             return
         }
         selected.value = server
@@ -246,7 +276,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun toggle() {
         val server = selected.value ?: run {
-            connectionError.value = "ချိတ်ဆက်ရန် ဆာဗာကို အရင်ရွေးချယ်ပါ။"
+            connectionError.value = UiMessage("no_server_selected")
             return
         }
         if (connected.value) {
@@ -269,13 +299,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             if (!status.active) {
                                 connecting.value = false
                                 if (selected.value?.isVip == true) selected.value = null
-                                connectionError.value = if (language.value == "en") "VIP access is locked or expired. Refresh your VIP status." else "VIP အသုံးပြုခွင့် ပိတ်ထားသည် သို့မဟုတ် သက်တမ်းကုန်ပါပြီ။ အခြေအနေကို ပြန်စစ်ပါ။"
+                                connectionError.value = UiMessage("vip_expired")
                             } else startServer(server)
                         }
                         .onFailure {
                             connecting.value = false
                             vipActive.value = false
-                            connectionError.value = if (language.value == "en") "Could not verify VIP access. Check your connection and retry." else "VIP အသုံးပြုခွင့် မစစ်ဆေးနိုင်ပါ။ အင်တာနက်စစ်ပြီး ထပ်ကြိုးစားပါ။"
+                            connectionError.value = UiMessage("vip_check_failed")
                         }
                 }
             } else startServer(server)
@@ -285,19 +315,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun startServer(server: Server) {
         if (!server.enabled || !server.connectable) {
             connecting.value = false
-            connectionError.value = server.validationError ?: if (server.outbound.optString("type") == "dnstt") {
-                "DNSTT ချိတ်ဆက်ရန် dnstt-client/local SOCKS forwarding မပါဝင်သေးပါ။"
-            } else {
-                "ဤဆာဗာ၏ ချိတ်ဆက်မှုအချက်အလက် မပြည့်စုံပါ။ Admin တွင် server, port, protocol fields များကို စစ်ဆေးပါ။"
-            }
+            connectionError.value = UiMessage(server.validationError ?: "server_config_incomplete")
             return
         }
         connecting.value = true
         A4VpnService.ServerJsonHolder.server = server
         runCatching { ContextCompat.startForegroundService(getApplication(), Intent(getApplication(), A4VpnService::class.java)) }
-            .onFailure { error ->
+            .onFailure {
                 connecting.value = false
-                connectionError.value = error.message ?: "VPN service start failed"
+                connectionError.value = UiMessage("service_start_failed")
             }
     }
 
@@ -312,6 +338,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val cleaned = if (value == "en") "en" else "my"
         language.value = cleaned
         preferences.edit().putString(Constants.LANGUAGE, cleaned).apply()
+        if (connected.value || connecting.value) {
+            runCatching {
+                ContextCompat.startForegroundService(
+                    getApplication(),
+                    Intent(getApplication(), A4VpnService::class.java).setAction(Constants.ACTION_REFRESH_NOTIFICATION),
+                )
+            }
+        }
     }
 
     fun setGithubToken(token: String) {
@@ -321,6 +355,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        pingJob?.cancel()
         getApplication<Application>().unregisterReceiver(vpnStateReceiver)
         super.onCleared()
     }
@@ -328,7 +363,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun formatBytes(bytes: Long): String = when {
         bytes < 1024 -> "$bytes B"
         bytes < 1024 * 1024 -> "${bytes / 1024} KB"
-        bytes < 1024L * 1024 * 1024 -> String.format("%.1f MB", bytes / (1024.0 * 1024))
-        else -> String.format("%.2f GB", bytes / (1024.0 * 1024 * 1024))
+        bytes < 1024L * 1024 * 1024 -> String.format(Locale.ROOT, "%.1f MB", bytes / (1024.0 * 1024))
+        else -> String.format(Locale.ROOT, "%.2f GB", bytes / (1024.0 * 1024 * 1024))
     }
 }

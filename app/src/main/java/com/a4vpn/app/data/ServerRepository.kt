@@ -33,14 +33,13 @@ class ServerRepository(context: Context) {
                 prefs.edit().putString(Constants.SERVER_CACHE, raw).putLong(Constants.SERVER_CACHE_FETCHED_AT, now).apply()
                 return@withContext Catalog(servers, Source.REMOTE, now)
             }
-            val message = remote.exceptionOrNull()?.message ?: "ကွန်ရက်အမှား"
             val cachedCatalog = cached?.let { runCatching { parseServers(it) }.getOrNull() }
-            if (cachedCatalog != null) return@withContext Catalog(cachedCatalog, Source.CACHE, cachedAt, "အသစ်ယူ၍ မရပါ။ သိမ်းထားသောစာရင်းကို အသုံးပြုနေပါသည်။ ($message)")
-            return@withContext Catalog(parseServers(FALLBACK), Source.FALLBACK, 0L, "အသစ်ယူ၍ မရပါ။ မူလစာရင်းကို အသုံးပြုနေပါသည်။ ($message)")
+            if (cachedCatalog != null) return@withContext Catalog(cachedCatalog, Source.CACHE, cachedAt, "server_refresh_saved")
+            return@withContext Catalog(parseServers(FALLBACK), Source.FALLBACK, 0L, "server_refresh_default")
         }
         val cachedCatalog = cached?.let { runCatching { parseServers(it) }.getOrNull() }
         if (cachedCatalog != null) return@withContext Catalog(cachedCatalog, Source.CACHE, cachedAt)
-        Catalog(parseServers(FALLBACK), Source.FALLBACK, 0L, "အွန်လိုင်းစာရင်းကို ရယူရန် အသစ်ယူရန် ခလုတ်ကို နှိပ်ပါ။")
+        Catalog(parseServers(FALLBACK), Source.FALLBACK, 0L)
     }
 
     private fun fetchRemote(): String {

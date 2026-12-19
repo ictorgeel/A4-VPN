@@ -36,7 +36,7 @@ fun ServerBottomSheet(
     servers: List<Server>,
     selected: Server?,
     refreshing: Boolean,
-    message: String?,
+    message: UiMessage?,
     source: ServerRepository.Source,
     fetchedAt: Long,
     choose: (Server) -> Unit,
@@ -84,9 +84,9 @@ fun ServerBottomSheet(
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-            if (!message.isNullOrBlank()) {
+            if (message != null) {
                 Text(
-                    message,
+                    message.resolve(language),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 8.dp),
@@ -101,7 +101,7 @@ fun ServerBottomSheet(
                     ) {
                         ListItem(
                             headlineContent = { Text(server.name) },
-                            supportingContent = { Text(server.plan) },
+                            supportingContent = { Text(t(if (server.isVip) "vip" else "free")) },
                             trailingContent = { if (server.id == selected?.id) Text("✓") },
                             modifier = Modifier.fillMaxWidth().clickable { choose(server) },
                         )

@@ -61,7 +61,7 @@ data class Server(
             val outbound = normalizeOutbound(source)
             val transportType = (source.optJSONObject("outbound") ?: source).optJSONObject("transport")?.optString("type").orEmpty().lowercase()
             val validationError = if (transportType == "xhttp") {
-                "Xray xhttp transport ကို libbox/sing-box 1.14.7 မပံ့ပိုးပါ။ HTTPUpgrade သို့မဟုတ် WebSocket ကို အသုံးပြုပါ။"
+                "unsupported_xhttp"
             } else null
             val protocolValue = source.optString("protocol").ifBlank { source.optString("type", outbound.optString("type", "vless")) }
             val protocol = protocolLabel(protocolValue)
@@ -69,11 +69,11 @@ data class Server(
                 .ifBlank { source.optString("tag") }
                 .ifBlank { source.optString("Name") }
                 .ifBlank { outbound.optString("tag") }
-                .ifBlank { outbound.optString("server", "ဆာဗာ ${index + 1}") }
+                .ifBlank { outbound.optString("server", "Server ${index + 1}") }
             return Server(
                 id = source.optString("id").ifBlank { "server-${displayName.hashCode()}-${outbound.optString("server")}:${outbound.optInt("server_port", 0)}" },
                 name = displayName,
-                category = source.optString("category", "ဆာဗာအားလုံး"),
+                category = source.optString("category", "Servers"),
                 plan = when {
                     source.optString("accessTier").equals("VIP", true) || source.optString("plan").equals("VIP", true) -> "VIP"
                     else -> "Free"
@@ -269,7 +269,7 @@ data class Server(
                 query["host"]?.takeIf { it.isNotBlank() }?.let { transport.put("headers", JSONObject().put("Host", it)) }
                 outbound.put("transport", transport)
             }
-            Server(source.optString("id").ifBlank { "server-$index" }, source.optString("Name", "VLESS ${index + 1}"), source.optString("Category", "ဆာဗာအားလုံး"), "အခမဲ့", "VLESS", outbound)
+            Server(source.optString("id").ifBlank { "server-$index" }, source.optString("Name", "VLESS ${index + 1}"), source.optString("Category", "Servers"), "Free", "VLESS", outbound)
         }.getOrNull()
     }
 }
@@ -288,5 +288,5 @@ object ServerFlags {
         if (value.length != 2 || value.any { it !in 'A'..'Z' }) return "🌐"
         return String(Character.toChars(0x1F1E6 + (value[0].code - 'A'.code))) + String(Character.toChars(0x1F1E6 + (value[1].code - 'A'.code)))
     }
-    fun label(code: String): String = known[code.uppercase()] ?: code.uppercase().ifBlank { "Other regions" }
+    fun label(code: String): String = known[code.uppercase()] ?: code.uppercase()
 }

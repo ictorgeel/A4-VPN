@@ -1,61 +1,78 @@
 package com.a4vpn.app.ui
 
-/** Visible app chrome in the two supported UI languages. */
+import java.util.Locale
+
+data class UiMessage(val key: String, val arguments: List<Any?> = emptyList()) {
+    fun resolve(language: String): String = AppStrings.text(key, language, *arguments.toTypedArray())
+}
+
+/** All app-owned, user-visible labels and messages for the supported languages. */
 object AppStrings {
-    fun text(key: String, language: String): String {
-        val my = language == "my"
-        return when (key) {
-            "servers" -> if (my) "ဆာဗာများ" else "Servers"
-            "settings" -> if (my) "ဆက်တင်များ" else "Settings"
-            "logs" -> if (my) "ချိတ်ဆက်မှုမှတ်တမ်း" else "Connection logs"
-            "home" -> if (my) "ပင်မ" else "Home"
-            "connected" -> if (my) "ချိတ်ဆက်ပြီး" else "CONNECTED"
-            "connecting" -> if (my) "ချိတ်ဆက်နေသည်" else "CONNECTING"
-            "disconnected" -> if (my) "မချိတ်ဆက်ရသေးပါ" else "DISCONNECTED"
-            "tagline" -> if (my) "တစ်ချက်နှိပ်ရုံဖြင့် သီးသန့်ချိတ်ဆက်မှုကို ထိန်းချုပ်ပါ" else "Control your private connection with one tap"
-            "wait" -> if (my) "ခဏစောင့်ပါ" else "PLEASE WAIT"
-            "disconnect" -> if (my) "အဆက်ဖြတ်ရန်" else "DISCONNECT"
-            "connect" -> if (my) "ချိတ်ဆက်ရန်" else "CONNECT"
-            "duration" -> if (my) "ချိတ်ဆက်ထားချိန်" else "Connection duration"
-            "status" -> if (my) "အခြေအနေ" else "Status"
-            "connecting_server" -> if (my) "ဆာဗာသို့ ချိတ်ဆက်နေသည်" else "Connecting to server"
-            "ready" -> if (my) "ချိတ်ဆက်ရန် အသင့်ဖြစ်ပါပြီ" else "Ready to connect"
-            "download_speed" -> if (my) "↓ ဒေါင်းလုဒ်အမြန်နှုန်း" else "↓ Download speed"
-            "upload_speed" -> if (my) "↑ အပ်လုဒ်အမြန်နှုန်း" else "↑ Upload speed"
-            "downloaded" -> if (my) "ဒေါင်းလုဒ်လုပ်ပြီး" else "Downloaded"
-            "uploaded" -> if (my) "အပ်လုဒ်လုပ်ပြီး" else "Uploaded"
-            "selected_server" -> if (my) "ရွေးထားသော ဆာဗာ" else "SELECTED SERVER"
-            "choose_server" -> if (my) "ဆာဗာရွေးပါ" else "Choose a server"
-            "choose_config" -> if (my) "အသုံးပြုမည့် ဖွဲ့စည်းပုံကို ရွေးပါ" else "Choose a configuration"
-            "change" -> if (my) "ပြောင်းရန်  ›" else "CHANGE  ›"
-            "select_server_title" -> if (my) "ဆာဗာ / ဖွဲ့စည်းပုံ ရွေးရန်" else "Select server / config"
-            "available_servers" -> if (my) "ဆာဗာ ရရှိနိုင်သည်" else "servers available"
-            "loading" -> if (my) "ဖတ်နေသည်…" else "Loading…"
-            "refresh" -> if (my) "အသစ်ပြန်ယူရန်" else "Refresh"
-            "unavailable" -> if (my) "ဤဖွဲ့စည်းပုံကို ယခုချိတ်ဆက်၍မရပါ" else "This config is currently unavailable"
-            "selected" -> if (my) "ရွေးထားသည်" else "SELECTED"
-            "choose_server_title" -> if (my) "ဆာဗာရွေးရန်" else "Choose a server"
-            "fetching" -> if (my) "ရယူနေသည်…" else "Fetching…"
-            "refresh_servers" -> if (my) "ဆာဗာစာရင်း အသစ်ယူရန်" else "Refresh server list"
-            "online_list" -> if (my) "အွန်လိုင်းစာရင်း" else "Online list"
-            "saved_list" -> if (my) "ဖုန်းတွင်သိမ်းထားသောစာရင်း" else "Saved list"
-            "default_list" -> if (my) "မူလစာရင်း" else "Default list"
-            "last_fetched" -> if (my) "နောက်ဆုံးရယူချိန်" else "Last fetched"
-            "copy_logs" -> if (my) "မှတ်တမ်းကူးရန်" else "Copy logs"
-            "back" -> if (my) "နောက်သို့" else "Back"
-            "device_id" -> if (my) "စက်အမှတ်အသား" else "Device ID"
-            "unavailable_value" -> if (my) "မရရှိနိုင်ပါ" else "Unavailable"
-            "copied_device" -> if (my) "စက်အမှတ်အသားကို ကူးယူပြီးပါပြီ" else "Device ID copied"
-            "copy_device" -> if (my) "စက်အမှတ်အသား ကူးယူရန်" else "Copy device ID"
-            "appearance" -> if (my) "နေ့ / ည အပြင်အဆင်" else "Appearance"
-            "dark_mode" -> if (my) "အမှောင်မုဒ်" else "Dark mode"
-            "light_mode" -> if (my) "အလင်းမုဒ်" else "Light mode"
-            "language_setting" -> "ဘာသာစကားပြောင်းရန်"
-            "myanmar" -> "မြန်မာ"
-            "english" -> "English"
-            "contact" -> if (my) "ဆက်သွယ်ရန်" else "Contact"
-            "contact_telegram" -> if (my) "Telegram မှတစ်ဆင့် ဆက်သွယ်ရန်" else "Contact us via Telegram"
-            else -> key
-        }
+    private val en = mapOf(
+        "servers" to "Servers", "settings" to "Settings", "logs" to "Connection logs", "home" to "Home",
+        "tagline" to "Your private connection, one tap away", "connected" to "CONNECTED", "connecting" to "CONNECTING", "disconnected" to "DISCONNECTED",
+        "connect" to "CONNECT", "disconnect" to "DISCONNECT", "wait" to "PLEASE WAIT", "duration" to "Connection time", "status" to "Status",
+        "connecting_server" to "Connecting to server…", "ready" to "Ready to connect", "connected_server" to "Connected server", "selected_server" to "Selected server",
+        "choose_server" to "Choose a server", "no_server_selected" to "Choose a server before connecting.",
+        "download_speed" to "Download speed", "upload_speed" to "Upload speed", "downloaded" to "Downloaded", "uploaded" to "Uploaded",
+        "select_server_title" to "Choose a server", "available_servers" to "%1$d servers available", "loading" to "Loading…", "refresh" to "Refresh",
+        "unavailable" to "This server is unavailable.", "selected" to "SELECTED", "free" to "Free", "vip" to "VIP", "other_regions" to "Other regions",
+        "disconnect_before_switching" to "Disconnect from the VPN before switching servers.", "vip_checking" to "Checking VIP access…",
+        "vip_active_until" to "Active · expires %1$s", "vip_active" to "VIP access is active", "vip_inactive" to "VIP access is not active",
+        "vip_locked_connect" to "VIP locked · verify access in Settings to connect", "vip_locked_card" to "Locked · VIP access required",
+        "vip_check_failed" to "Could not verify VIP access. Check your connection and retry.", "vip_expired" to "VIP access is locked or expired. Refresh your status.",
+        "check_vip" to "Check VIP status", "refresh_vip" to "Refresh VIP status", "vip_status_title" to "VIP access",
+        "server_list_updated" to "Server list updated.", "server_list_saved" to "Using the saved server list.", "server_list_default" to "Using the default server list.",
+        "server_refresh_saved" to "Could not refresh servers. Showing the saved list.", "server_refresh_default" to "Could not refresh servers. Showing the default list.",
+        "server_list_read_failed" to "Could not read the server list.", "server_removed_disconnected" to "The selected server was removed. VPN disconnected.",
+        "server_unavailable" to "This server is unavailable.", "server_config_incomplete" to "This server configuration is incomplete.",
+        "unsupported_xhttp" to "Xray XHTTP is not supported by this sing-box version. Use HTTPUpgrade or WebSocket.",
+        "vip_expired_select" to "VIP access is required to select this server.", "vip_check_wait" to "VIP access is being checked. Please wait.",
+        "service_start_failed" to "Could not start the VPN service.", "vpn_start_failed" to "Could not connect to the VPN.",
+        "language_setting" to "Language", "myanmar" to "မြန်မာ", "english" to "English", "device_id" to "Device ID",
+        "device_id_unavailable" to "Unavailable", "copy_device_id" to "Copy device ID", "device_id_copied" to "Device ID copied",
+        "appearance" to "Appearance", "light_mode" to "Light", "dark_mode" to "Dark", "contact" to "Contact",
+        "contact_telegram" to "Contact us on Telegram", "app_version" to "Version %1$s", "copy_logs" to "Copy logs", "back" to "Back",
+        "choose_server_title" to "Choose a server", "fetching" to "Refreshing…", "refresh_servers" to "Refresh server list",
+        "online_list" to "Online list", "saved_list" to "Saved list", "default_list" to "Default list", "last_fetched" to "Last updated",
+        "country_flag_description" to "%1$s flag", "ping" to "Ping", "signal_strength" to "Signal quality", "ping_pending" to "Checking…", "ping_unavailable" to "— ms", "ping_ms" to "%1$d ms",
+        "notification_connecting" to "Connecting securely…"
+    )
+
+    private val my = mapOf(
+        "servers" to "ဆာဗာများ", "settings" to "ဆက်တင်များ", "logs" to "ချိတ်ဆက်မှုမှတ်တမ်း", "home" to "ပင်မ",
+        "tagline" to "တစ်ချက်နှိပ်ရုံဖြင့် လုံခြုံစွာချိတ်ဆက်ပါ", "connected" to "ချိတ်ဆက်ပြီး", "connecting" to "ချိတ်ဆက်နေသည်", "disconnected" to "မချိတ်ဆက်ရသေးပါ",
+        "connect" to "ချိတ်ဆက်ရန်", "disconnect" to "အဆက်ဖြတ်ရန်", "wait" to "ခဏစောင့်ပါ", "duration" to "ချိတ်ဆက်ထားချိန်", "status" to "အခြေအနေ",
+        "connecting_server" to "ဆာဗာသို့ ချိတ်ဆက်နေသည်…", "ready" to "ချိတ်ဆက်ရန် အသင့်ဖြစ်ပါပြီ", "connected_server" to "ချိတ်ဆက်ထားသော ဆာဗာ", "selected_server" to "ရွေးထားသော ဆာဗာ",
+        "choose_server" to "ဆာဗာရွေးပါ", "no_server_selected" to "ချိတ်ဆက်ရန် ဆာဗာကို အရင်ရွေးချယ်ပါ။",
+        "download_speed" to "ဒေါင်းလုဒ်အမြန်နှုန်း", "upload_speed" to "အပ်လုဒ်အမြန်နှုန်း", "downloaded" to "ဒေါင်းလုဒ်အသုံးပြုပြီး", "uploaded" to "အပ်လုဒ်အသုံးပြုပြီး",
+        "select_server_title" to "ဆာဗာရွေးရန်", "available_servers" to "ဆာဗာ %1$d ခု ရရှိနိုင်သည်", "loading" to "ဖတ်နေသည်…", "refresh" to "အသစ်ပြန်ယူရန်",
+        "unavailable" to "ဤဆာဗာကို အသုံးမပြုနိုင်ပါ။", "selected" to "ရွေးထားသည်", "free" to "အခမဲ့", "vip" to "VIP", "other_regions" to "အခြားဒေသများ",
+        "disconnect_before_switching" to "ဆာဗာပြောင်းရန် VPN ကို အရင်ဖြုတ်ပါ။", "vip_checking" to "VIP အသုံးပြုခွင့် စစ်ဆေးနေသည်…",
+        "vip_active_until" to "အသုံးပြုခွင့်ရှိသည် · သက်တမ်းကုန်ချိန် %1$s", "vip_active" to "VIP အသုံးပြုခွင့်ရှိသည်", "vip_inactive" to "VIP အသုံးပြုခွင့်မရှိပါ",
+        "vip_locked_connect" to "VIP ဆာဗာပိတ်ထားသည် · ချိတ်ဆက်ရန် ဆက်တင်တွင် အသုံးပြုခွင့်စစ်ပါ", "vip_locked_card" to "ပိတ်ထားသည် · VIP အသုံးပြုခွင့်လိုအပ်သည်",
+        "vip_check_failed" to "VIP အသုံးပြုခွင့် မစစ်ဆေးနိုင်ပါ။ အင်တာနက်စစ်ပြီး ထပ်ကြိုးစားပါ။", "vip_expired" to "VIP အသုံးပြုခွင့် ပိတ်ထားသည် သို့မဟုတ် သက်တမ်းကုန်ပါပြီ။ အခြေအနေပြန်စစ်ပါ။",
+        "check_vip" to "VIP အခြေအနေစစ်ဆေးရန်", "refresh_vip" to "VIP အခြေအနေပြန်စစ်ရန်", "vip_status_title" to "VIP အသုံးပြုခွင့်",
+        "server_list_updated" to "ဆာဗာစာရင်း အသစ်ရပါပြီ။", "server_list_saved" to "သိမ်းထားသော ဆာဗာစာရင်းကို အသုံးပြုနေပါသည်။", "server_list_default" to "မူလ ဆာဗာစာရင်းကို အသုံးပြုနေပါသည်။",
+        "server_refresh_saved" to "ဆာဗာစာရင်း အသစ်မရပါ။ သိမ်းထားသောစာရင်းကို ပြနေပါသည်။", "server_refresh_default" to "ဆာဗာစာရင်း အသစ်မရပါ။ မူလစာရင်းကို ပြနေပါသည်။",
+        "server_list_read_failed" to "ဆာဗာစာရင်းကို ဖတ်၍မရပါ။", "server_removed_disconnected" to "ရွေးထားသော ဆာဗာကို ဖယ်ရှားလိုက်ပါပြီ။ VPN ကို ဖြုတ်လိုက်ပါသည်။",
+        "server_unavailable" to "ဤဆာဗာကို အသုံးမပြုနိုင်ပါ။", "server_config_incomplete" to "ဤဆာဗာ၏ ချိတ်ဆက်မှုအချက်အလက် မပြည့်စုံပါ။",
+        "unsupported_xhttp" to "ဤ sing-box ဗားရှင်းတွင် Xray XHTTP ကို မပံ့ပိုးပါ။ HTTPUpgrade သို့မဟုတ် WebSocket ကို သုံးပါ။",
+        "vip_expired_select" to "ဤဆာဗာကို ရွေးရန် VIP အသုံးပြုခွင့်လိုအပ်ပါသည်။", "vip_check_wait" to "VIP အသုံးပြုခွင့် စစ်ဆေးနေသည်။ ခဏစောင့်ပါ။",
+        "service_start_failed" to "VPN ဝန်ဆောင်မှုကို စတင်၍မရပါ။", "vpn_start_failed" to "VPN ချိတ်ဆက်၍မရပါ။",
+        "language_setting" to "ဘာသာစကားပြောင်းရန်", "myanmar" to "မြန်မာ", "english" to "English", "device_id" to "စက်အမှတ်အသား",
+        "device_id_unavailable" to "မရရှိနိုင်ပါ", "copy_device_id" to "စက်အမှတ်အသား ကူးယူရန်", "device_id_copied" to "စက်အမှတ်အသားကို ကူးယူပြီးပါပြီ",
+        "appearance" to "အပြင်အဆင်", "light_mode" to "အလင်းမုဒ်", "dark_mode" to "အမှောင်မုဒ်", "contact" to "ဆက်သွယ်ရန်",
+        "contact_telegram" to "Telegram မှတစ်ဆင့် ဆက်သွယ်ရန်", "app_version" to "ဗားရှင်း %1$s", "copy_logs" to "မှတ်တမ်းကူးရန်", "back" to "နောက်သို့",
+        "choose_server_title" to "ဆာဗာရွေးရန်", "fetching" to "အသစ်ယူနေသည်…", "refresh_servers" to "ဆာဗာစာရင်းအသစ်ယူရန်",
+        "online_list" to "အွန်လိုင်းစာရင်း", "saved_list" to "သိမ်းထားသောစာရင်း", "default_list" to "မူလစာရင်း", "last_fetched" to "နောက်ဆုံးအသစ်ယူချိန်",
+        "country_flag_description" to "%1$s အလံ", "ping" to "တုံ့ပြန်ချိန်", "signal_strength" to "ဆက်သွယ်မှုအရည်အသွေး", "ping_pending" to "စစ်ဆေးနေသည်…", "ping_unavailable" to "— ms", "ping_ms" to "%1$d ms",
+        "notification_connecting" to "လုံခြုံစွာ ချိတ်ဆက်နေသည်…"
+    )
+
+    fun text(key: String, language: String, vararg arguments: Any?): String {
+        val template = (if (language == "my") my else en)[key] ?: en[key] ?: key
+        if (arguments.isEmpty()) return template
+        return runCatching { String.format(Locale.ROOT, template, *arguments) }.getOrDefault(template)
     }
 }

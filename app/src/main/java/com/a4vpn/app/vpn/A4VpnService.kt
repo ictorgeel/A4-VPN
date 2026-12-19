@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.VpnService
 import androidx.core.app.NotificationCompat
 import com.a4vpn.app.Constants
+import com.a4vpn.app.ui.AppStrings
 import com.a4vpn.app.model.Server
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -33,10 +34,15 @@ class A4VpnService : VpnService() {
             disconnectNow(startId)
             return START_NOT_STICKY
         }
+        if (intent?.action == Constants.ACTION_REFRESH_NOTIFICATION) {
+            if (manager != null || startupJob?.isActive == true) startForeground(7, notification())
+            else stopSelf(startId)
+            return START_NOT_STICKY
+        }
         val selected = ServerJsonHolder.server ?: activeServer
         if (selected == null) {
             LogStore.add("ဆာဗာရွေးချယ်ထားခြင်း မရှိပါ")
-            broadcastState(false)
+            broadcastState(false, "no_server_selected")
             stopForeground(true)
             stopSelf(startId)
             return START_NOT_STICKY
@@ -99,7 +105,7 @@ class A4VpnService : VpnService() {
             candidate?.stop()
             LogStore.add("VPN စတင်၍ မရပါ: ${error.javaClass.simpleName}: ${error.message ?: error}")
             if (reportFailure) {
-                broadcastState(false, "ချိတ်ဆက်၍ မရပါ: ${error.message ?: error.javaClass.simpleName}")
+                broadcastState(false, "vpn_start_failed")
                 if (!stopping) stopSelf(startId)
             }
             false
@@ -127,7 +133,7 @@ class A4VpnService : VpnService() {
                 }
                 if (!stopping) {
                     LogStore.add("VPN ပြန်လည်ချိတ်ဆက်၍ မရပါ။")
-                    broadcastState(false, "VPN ပြန်လည်ချိတ်ဆက်၍ မရပါ။")
+                    broadcastState(false, "vpn_start_failed")
                     stopSelf()
                 }
             } finally {
@@ -170,13 +176,16 @@ class A4VpnService : VpnService() {
         )
     }
 
-    private fun notification(): Notification = NotificationCompat.Builder(this, Constants.NOTIFICATION_CHANNEL)
+    private fun notification(): Notification {
+        val language = getSharedPreferences(Constants.PREFS, MODE_PRIVATE).getString(Constants.LANGUAGE, "my") ?: "my"
+        return NotificationCompat.Builder(this, Constants.NOTIFICATION_CHANNEL)
         .setContentTitle("A4 VPN")
-        .setContentText("VPN tunnel ချိတ်ဆက်နေပါသည်...")
+        .setContentText(AppStrings.text("notification_connecting", language))
         .setSmallIcon(android.R.drawable.stat_sys_warning)
         .setOngoing(true)
         .setCategory(NotificationCompat.CATEGORY_SERVICE)
         .build()
+    }
 
     /**
      * This request is intentionally not protected. It must traverse the Android
