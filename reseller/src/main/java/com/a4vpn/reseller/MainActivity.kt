@@ -1,5 +1,6 @@
 package com.a4vpn.reseller
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
@@ -40,7 +42,6 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -50,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -69,6 +71,9 @@ private val ResellerColors = darkColorScheme(
     surfaceVariant = Color(0xFF282532),
     error = Color(0xFFFF8B91)
 )
+
+private const val MAX_DURATION_HOURS = 2_147_483_647L
+private const val MAX_DURATION_DAYS = MAX_DURATION_HOURS / 24L
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -91,11 +96,28 @@ private fun ResellerScreen(tokenStore: ResellerTokenStore) {
     var tokenLoaded by remember { mutableStateOf(false) }
     var signedIn by remember { mutableStateOf(false) }
     var deviceId by rememberSaveable { mutableStateOf("") }
-    var durationHours by rememberSaveable { mutableIntStateOf(24) }
+    var presetDurationHours by rememberSaveable { mutableStateOf(24L) }
+    var customDuration by rememberSaveable { mutableStateOf("") }
+    var customUnit by rememberSaveable { mutableStateOf("hours") }
+    var useCustomDuration by rememberSaveable { mutableStateOf(false) }
     var snapshot by remember { mutableStateOf<VipSnapshot?>(null) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
+    var messageIsError by remember { mutableStateOf(false) }
     var confirmRevoke by remember { mutableStateOf(false) }
+
+    val customValue = customDuration.toLongOrNull()
+    val customMax = if (customUnit == "days") MAX_DURATION_DAYS else MAX_DURATION_HOURS
+    val customErrorRes = if (!useCustomDuration || customDuration.isBlank()) null else when {
+        customValue == null -> R.string.error_duration_number
+        customValue <= 0 -> R.string.error_duration_positive
+        customValue > customMax -> R.string.error_duration_limit
+        else -> null
+    }
+    val customHours = customValue?.takeIf { it > 0 && it <= customMax }?.let {
+        if (customUnit == "days") it * 24L else it
+    }
+    val selectedDurationHours = if (useCustomDuration) customHours else presetDurationHours
 
     LaunchedEffect(Unit) {
         val saved = withContext(Dispatchers.IO) { tokenStore.readToken() }
@@ -110,20 +132,29 @@ private fun ResellerScreen(tokenStore: ResellerTokenStore) {
         val id = deviceId.trim()
         val credential = token.trim()
         if (id.isBlank()) {
-            message = "Enter a Device ID first."
+            message = context.getString(R.string.error_device_id_required)
+            messageIsError = true
             return
         }
         if (!signedIn && credential.isBlank()) {
-            message = "Enter your reseller token."
+            message = context.getString(R.string.error_token_required)
+            messageIsError = true
+            return
+        }
+        val grantHours = if (action == "grant") selectedDurationHours else null
+        if (action == "grant" && grantHours == null) {
+            message = context.getString(customErrorRes ?: R.string.error_duration_positive)
+            messageIsError = true
             return
         }
         busy = true
         message = ""
+        messageIsError = false
         scope.launch {
             try {
                 val result = when (action) {
                     "status" -> api.status(credential, id)
-                    "grant" -> api.grant(credential, id, durationHours)
+                    "grant" -> api.grant(credential, id, grantHours!!)
                     else -> api.revoke(credential, id)
                 }
                 if (signInAfterStatus) {
@@ -132,12 +163,14 @@ private fun ResellerScreen(tokenStore: ResellerTokenStore) {
                 }
                 snapshot = result
                 message = when (action) {
-                    "status" -> "VIP status checked."
-                    "grant" -> "VIP granted or extended for $durationHours hours."
-                    else -> "VIP access revoked."
+                    "status" -> context.getString(R.string.message_status_checked)
+                    "grant" -> context.getString(R.string.message_vip_granted, durationLabel(context, grantHours!!))
+                    else -> context.getString(R.string.message_vip_revoked)
                 }
+                messageIsError = false
             } catch (error: Exception) {
-                message = error.message ?: "Request failed. Try again."
+                message = localizedError(context, error)
+                messageIsError = true
                 if (error is ResellerAuthException && signedIn) {
                     withContext(Dispatchers.IO) { tokenStore.clearToken() }
                     signedIn = false
@@ -170,8 +203,8 @@ private fun ResellerScreen(tokenStore: ResellerTokenStore) {
                     )
                 }
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("A4 Reseller", fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                    Text("Scoped VIP access", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.app_name), fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.scope_label), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (signedIn) {
                     TextButton(onClick = {
@@ -179,22 +212,23 @@ private fun ResellerScreen(tokenStore: ResellerTokenStore) {
                         token = ""
                         signedIn = false
                         snapshot = null
-                        message = "Signed out."
-                    }) { Text("Sign out") }
+                        message = context.getString(R.string.message_signed_out)
+                        messageIsError = false
+                    }) { Text(stringResource(R.string.sign_out)) }
                 }
             }
 
             if (!signedIn) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Reseller sign-in", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Use the reseller token issued by A4 Admin. Admin API keys are not used here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.sign_in_title), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.sign_in_help), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         OutlinedTextField(
                             value = token,
-                            onValueChange = { token = it.trim(); message = "" },
+                            onValueChange = { token = it.trim(); message = ""; messageIsError = false },
                             modifier = Modifier.fillMaxWidth(),
-                            label = { Text("Reseller token") },
-                            placeholder = { Text("a4r_…") },
+                            label = { Text(stringResource(R.string.reseller_token)) },
+                            placeholder = { Text(stringResource(R.string.token_placeholder)) },
                             singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
@@ -205,13 +239,13 @@ private fun ResellerScreen(tokenStore: ResellerTokenStore) {
 
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Device", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.device_title), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                     OutlinedTextField(
                         value = deviceId,
-                        onValueChange = { deviceId = it; snapshot = null; message = "" },
+                        onValueChange = { deviceId = it; snapshot = null; message = ""; messageIsError = false },
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Device ID") },
-                        placeholder = { Text("Enter or paste Device ID") },
+                        label = { Text(stringResource(R.string.device_id)) },
+                        placeholder = { Text(stringResource(R.string.device_id_placeholder)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
                     )
@@ -223,22 +257,53 @@ private fun ResellerScreen(tokenStore: ResellerTokenStore) {
                         ) {
                             if (busy) CircularProgressIndicator(Modifier.height(18.dp), strokeWidth = 2.dp)
                             else androidx.compose.material3.Icon(Icons.Default.Lock, contentDescription = null)
-                            Spacer(Modifier.height(0.dp))
-                            Text("  Verify token & check status")
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.verify_and_check))
                         }
                     } else {
-                        Text("Grant duration", fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.grant_duration), fontWeight = FontWeight.Medium)
                         Row(
                             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            durationPresets.forEach { (hours, label) ->
+                            durationPresets.forEach { (hours, labelRes) ->
                                 FilterChip(
-                                    selected = durationHours == hours,
-                                    onClick = { durationHours = hours },
-                                    label = { Text(label) }
+                                    selected = !useCustomDuration && presetDurationHours == hours,
+                                    onClick = { presetDurationHours = hours; useCustomDuration = false; message = ""; messageIsError = false },
+                                    label = { Text(stringResource(labelRes)) }
                                 )
                             }
+                        }
+                        Text(stringResource(R.string.custom_duration), fontWeight = FontWeight.Medium)
+                        OutlinedTextField(
+                            value = customDuration,
+                            onValueChange = { value ->
+                                customDuration = value.filter(Char::isDigit).take(19)
+                                useCustomDuration = true
+                                message = ""
+                                messageIsError = false
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text(stringResource(R.string.custom_amount)) },
+                            placeholder = { Text(stringResource(R.string.custom_amount_placeholder)) },
+                            singleLine = true,
+                            isError = customErrorRes != null,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = customUnit == "hours",
+                                onClick = { customUnit = "hours"; useCustomDuration = true; message = ""; messageIsError = false },
+                                label = { Text(stringResource(R.string.unit_hours)) }
+                            )
+                            FilterChip(
+                                selected = customUnit == "days",
+                                onClick = { customUnit = "days"; useCustomDuration = true; message = ""; messageIsError = false },
+                                label = { Text(stringResource(R.string.unit_days)) }
+                            )
+                        }
+                        if (customErrorRes != null) {
+                            Text(stringResource(customErrorRes), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                         }
                         Button(
                             onClick = { submit("status") },
@@ -247,15 +312,16 @@ private fun ResellerScreen(tokenStore: ResellerTokenStore) {
                         ) {
                             if (busy) CircularProgressIndicator(Modifier.height(18.dp), strokeWidth = 2.dp)
                             else androidx.compose.material3.Icon(Icons.Default.CheckCircle, contentDescription = null)
-                            Text("  Check VIP status")
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.check_vip_status))
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Button(
                                 onClick = { submit("grant") },
                                 modifier = Modifier.weight(1f),
-                                enabled = !busy && deviceId.isNotBlank()
+                                enabled = !busy && deviceId.isNotBlank() && selectedDurationHours != null
                             ) {
-                                Text("Grant / Extend VIP", textAlign = TextAlign.Center)
+                                Text(stringResource(R.string.grant_extend_vip), textAlign = TextAlign.Center)
                             }
                             OutlinedButton(
                                 onClick = { confirmRevoke = true },
@@ -263,7 +329,7 @@ private fun ResellerScreen(tokenStore: ResellerTokenStore) {
                                 enabled = !busy && deviceId.isNotBlank(),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
                             ) {
-                                Text("Revoke VIP", textAlign = TextAlign.Center)
+                                Text(stringResource(R.string.revoke_vip), textAlign = TextAlign.Center)
                             }
                         }
                     }
@@ -272,25 +338,28 @@ private fun ResellerScreen(tokenStore: ResellerTokenStore) {
 
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("VIP status", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.vip_status), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                     val status = snapshot
                     if (status == null) {
-                        Text("Check a Device ID to load its current VIP status.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.status_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         Text(
-                            if (status.active) "ACTIVE VIP" else "NO ACTIVE VIP",
+                            stringResource(if (status.active) R.string.status_active else R.string.status_inactive),
                             color = if (status.active) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = FontWeight.Bold
                         )
-                        Text("Expiry: ${status.expiresAt ?: "Not set"}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            stringResource(R.string.expiry_line, status.expiresAt ?: context.getString(R.string.expiry_not_set)),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                     if (message.isNotBlank()) {
-                        Text(message, color = if (message.contains("failed", ignoreCase = true) || message.contains("rejected", ignoreCase = true) || message.contains("disabled", ignoreCase = true)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                        Text(message, color = if (messageIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
                     }
                 }
             }
             Text(
-                "Reseller access is limited to VIP status, grant/extend, and revoke. No server or Admin settings are available.",
+                stringResource(R.string.scope_footer),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall
             )
@@ -301,22 +370,39 @@ private fun ResellerScreen(tokenStore: ResellerTokenStore) {
     if (confirmRevoke) {
         AlertDialog(
             onDismissRequest = { confirmRevoke = false },
-            title = { Text("Revoke VIP access?") },
-            text = { Text("This will revoke VIP for the entered Device ID and record the action in A4 Admin Reseller Logs.") },
+            title = { Text(stringResource(R.string.revoke_dialog_title)) },
+            text = { Text(stringResource(R.string.revoke_dialog_message)) },
             confirmButton = {
                 TextButton(onClick = { confirmRevoke = false; submit("revoke") }) {
-                    Text("Revoke", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.revoke), color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(onClick = { confirmRevoke = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { confirmRevoke = false }) { Text(stringResource(R.string.cancel)) } }
         )
     }
 }
 
+private fun durationLabel(context: Context, hours: Long): String =
+    if (hours % 24L == 0L) context.getString(R.string.duration_days_label, hours / 24L)
+    else context.getString(R.string.duration_hours_label, hours)
+
+private fun localizedError(context: Context, error: Throwable): String = when (error) {
+    is ResellerAuthException -> context.getString(R.string.error_token_rejected)
+    is ResellerApiException -> when (error.code) {
+        "reseller_disabled" -> context.getString(R.string.error_reseller_disabled)
+        "invalid_reseller_token" -> context.getString(R.string.error_token_rejected)
+        "invalid_device_id" -> context.getString(R.string.error_invalid_device_id)
+        "invalid_duration" -> context.getString(R.string.error_invalid_duration)
+        "duration_limit_exceeded" -> context.getString(R.string.error_duration_limit)
+        else -> context.getString(R.string.error_request_http, error.httpStatus)
+    }
+    else -> context.getString(R.string.error_request_failed)
+}
+
 private val durationPresets = listOf(
-    1 to "1 hour",
-    6 to "6 hours",
-    24 to "1 day",
-    168 to "7 days",
-    720 to "30 days"
+    1L to R.string.preset_1h,
+    6L to R.string.preset_6h,
+    24L to R.string.preset_1d,
+    168L to R.string.preset_7d,
+    720L to R.string.preset_30d
 )

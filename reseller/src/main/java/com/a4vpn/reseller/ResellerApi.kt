@@ -7,20 +7,25 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
+private const val MAX_DURATION_HOURS = 2_147_483_647L
+
 data class VipSnapshot(
     val active: Boolean,
     val status: String,
     val expiresAt: String?
 )
 
-class ResellerAuthException(message: String) : IOException(message)
+class ResellerAuthException : IOException()
+
+class ResellerApiException(val httpStatus: Int, val code: String) : IOException()
 
 class ResellerApi {
     suspend fun status(token: String, deviceId: String): VipSnapshot =
         post(token, "status", JSONObject().put("deviceId", deviceId))
 
-    suspend fun grant(token: String, deviceId: String, durationHours: Int): VipSnapshot {
-        require(durationHours in 1..8760) { "Choose a duration from 1 hour to 365 days." }
+    suspend fun grant(token: String, deviceId: String, durationHours: Long): VipSnapshot {
+        if (durationHours <= 0L) throw ResellerApiException(400, "invalid_duration")
+        if (durationHours > MAX_DURATION_HOURS) throw ResellerApiException(400, "duration_limit_exceeded")
         return post(token, "grant", JSONObject().put("deviceId", deviceId).put("durationHours", durationHours))
     }
 
@@ -29,7 +34,7 @@ class ResellerApi {
 
     private suspend fun post(token: String, action: String, body: JSONObject): VipSnapshot = withContext(Dispatchers.IO) {
         val cleanToken = token.trim()
-        if (!TOKEN_PATTERN.matches(cleanToken)) throw ResellerAuthException("Enter a valid reseller token.")
+        if (!TOKEN_PATTERN.matches(cleanToken)) throw ResellerAuthException()
         val connection = (URL("$API_BASE_URL/api/v1/reseller/vip/$action").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 12_000
@@ -43,18 +48,13 @@ class ResellerApi {
         }
         try {
             connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-            val code = connection.responseCode
-            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val httpStatus = connection.responseCode
+            val stream = if (httpStatus in 200..299) connection.inputStream else connection.errorStream
             val responseText = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
             val json = runCatching { JSONObject(responseText) }.getOrElse { JSONObject() }
-            if (code !in 200..299) {
-                val error = json.optString("error")
-                when (code) {
-                    401 -> throw ResellerAuthException("Reseller token rejected. Sign in with a valid token.")
-                    403 -> throw IOException(if (error == "reseller_disabled") "This reseller account is disabled." else "This reseller request is forbidden.")
-                    400 -> throw IOException("Check the Device ID and duration, then try again.")
-                    else -> throw IOException("VIP request failed (HTTP $code).")
-                }
+            if (httpStatus !in 200..299) {
+                if (httpStatus == 401) throw ResellerAuthException()
+                throw ResellerApiException(httpStatus, json.optString("error", "request_failed"))
             }
             val expiresAt = json.optString("expiresAt").takeIf { it.isNotBlank() && it != "null" }
             VipSnapshot(json.optBoolean("active"), json.optString("status", "unknown"), expiresAt)
