@@ -11,10 +11,10 @@ object AppStrings {
     private val en = mapOf(
         "servers" to "Servers", "settings" to "Settings", "logs" to "Connection logs", "home" to "Home",
         "tagline" to "Your private connection, one tap away", "connected" to "CONNECTED", "connecting" to "CONNECTING", "disconnected" to "DISCONNECTED",
-        "connect" to "CONNECT", "disconnect" to "DISCONNECT", "wait" to "PLEASE WAIT", "duration" to "Connection time", "status" to "Status",
+        "connect" to "CONNECT", "disconnect" to "Disconnect", "wait" to "PLEASE WAIT", "duration" to "Connection time", "status" to "Status",
         "connecting_server" to "Connecting to server…", "ready" to "Ready to connect", "connected_server" to "Connected server", "selected_server" to "Selected server",
         "choose_server" to "Choose a server", "no_server_selected" to "Choose a server before connecting.",
-        "download_speed" to "Download speed", "upload_speed" to "Upload speed", "downloaded" to "Downloaded", "uploaded" to "Uploaded",
+        "download_speed" to "Download Speed", "upload_speed" to "Upload Speed", "downloaded" to "Downloaded", "uploaded" to "Uploaded",
         "select_server_title" to "Choose a server", "available_servers" to "%1\$d servers available", "loading" to "Loading…", "refresh" to "Refresh",
         "unavailable" to "This server is unavailable.", "selected" to "SELECTED", "free" to "Free", "vip" to "VIP", "other_regions" to "Other regions",
         "disconnect_before_switching" to "Disconnect from the VPN before switching servers.", "vip_checking" to "Checking VIP access…",
