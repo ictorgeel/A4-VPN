@@ -27,6 +27,9 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -47,6 +50,8 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -69,13 +74,15 @@ import com.a4vpn.admin.model.ServerDraft
 fun AdminApp(vm: AdminViewModel) {
     val state by vm.state.collectAsState()
     var tab by remember { mutableStateOf(if (state.token.isBlank()) 0 else 1) }
+    val strings = AdminStrings
     Scaffold(
-        topBar = { TopAppBar(title = { Text(when (tab) { 0 -> "A4 Admin · Settings"; 1 -> "A4 Admin · Configs"; else -> "A4 Admin · Users" }) }) },
+        topBar = { TopAppBar(title = { Text(when (tab) { 0 -> "A4 Admin · ${strings.text(state.locale, "settings")}"; 1 -> "A4 Admin · ${strings.text(state.locale, "configs")}"; 2 -> "A4 Admin · ${strings.text(state.locale, "users")}"; else -> "A4 Admin · ${strings.text(state.locale, "reseller_logs")}" }) }) },
         bottomBar = {
             NavigationBar {
-                NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Default.Settings, null) }, label = { Text("Settings") })
-                NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.Default.Lock, null) }, label = { Text("Configs") })
-                NavigationBarItem(selected = tab == 2, onClick = { tab = 2; if (state.devices.isEmpty() && !state.devicesBusy) vm.refreshDevices() }, icon = { Icon(Icons.Default.People, null) }, label = { Text("Users") })
+                NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Default.Settings, null) }, label = { Text(strings.text(state.locale, "settings")) })
+                NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.Default.Lock, null) }, label = { Text(strings.text(state.locale, "configs")) })
+                NavigationBarItem(selected = tab == 2, onClick = { tab = 2; if (state.devices.isEmpty() && !state.devicesBusy) vm.refreshDevices() }, icon = { Icon(Icons.Default.People, null) }, label = { Text(strings.text(state.locale, "users")) })
+                NavigationBarItem(selected = tab == 3, onClick = { tab = 3; vm.refreshResellers(); vm.refreshAuditLogs() }, icon = { Icon(Icons.Default.People, null) }, label = { Text(strings.text(state.locale, "reseller_logs")) })
             }
         },
     ) { padding ->
@@ -86,7 +93,8 @@ fun AdminApp(vm: AdminViewModel) {
             when (tab) {
                 0 -> SettingsScreen(vm, state)
                 1 -> ServersScreen(vm, state)
-                else -> UsersScreen(vm, state)
+                2 -> UsersScreen(vm, state)
+                else -> ResellerLogsScreen(vm, state)
             }
         }
     }
@@ -151,6 +159,8 @@ private fun SettingsScreen(vm: AdminViewModel, state: AdminUiState) {
     var showToken by remember { mutableStateOf(false) }
     val current = RepoSettings(owner, repo, branch, path)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(AdminStrings.text(state.locale, "language"), style = MaterialTheme.typography.titleLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FilterChip(selected = state.locale == "en", onClick = { vm.setLocale("en") }, label = { Text(AdminStrings.text(state.locale, "english")) }); FilterChip(selected = state.locale == "my", onClick = { vm.setLocale("my") }, label = { Text(AdminStrings.text(state.locale, "burmese")) }) }
         Text("GitHub Contents API", style = MaterialTheme.typography.titleLarge)
         Text("Token is stored locally in encrypted private preferences. It is never written to a config file.")
         Field("GitHub Owner", owner) { owner = it }
@@ -493,4 +503,65 @@ private fun GroupTitle(title: String) {
 @Composable
 private fun Field(label: String, value: String, modifier: Modifier = Modifier.fillMaxWidth(), onChange: (String) -> Unit) {
     OutlinedTextField(value, onChange, modifier = modifier, label = { Text(label) }, singleLine = true)
+}
+
+
+@Composable
+private fun ResellerLogsScreen(vm: AdminViewModel, state: AdminUiState) {
+    val t: (String) -> String = { AdminStrings.text(state.locale, it) }
+    var mode by remember { mutableIntStateOf(0) }
+    Column(Modifier.fillMaxSize()) {
+        TabRow(selectedTabIndex = mode) {
+            Tab(selected = mode == 0, onClick = { mode = 0 }, text = { Text(t("audit_logs")) })
+            Tab(selected = mode == 1, onClick = { mode = 1; if (state.resellers.isEmpty()) vm.refreshResellers() }, text = { Text(t("resellers")) })
+        }
+        if (mode == 0) {
+            var expanded by remember { mutableStateOf(false) }
+            Column(Modifier.fillMaxSize().padding(12.dp)) {
+                OutlinedButton(onClick = { expanded = true }) { Text(state.resellers.firstOrNull { it.id == state.selectedResellerId }?.name ?: t("all_resellers")) }
+                DropdownMenu(expanded, { expanded = false }) {
+                    DropdownMenuItem(text = { Text(t("all_resellers")) }, onClick = { expanded = false; vm.selectAuditReseller(null) })
+                    state.resellers.forEach { item -> DropdownMenuItem(text = { Text(item.name) }, onClick = { expanded = false; vm.selectAuditReseller(item.id) }) }
+                }
+                OutlinedTextField(state.auditDeviceQuery, vm::setAuditDeviceQuery, Modifier.fillMaxWidth(), label = { Text(t("search_device")) }, singleLine = true)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf("" to "all", "grant" to "grant", "extend" to "extend", "revoke" to "revoke").forEach { (value, key) -> FilterChip(selected = state.auditAction == value, onClick = { vm.setAuditAction(value) }, label = { Text(t(key)) }) }
+                }
+                if (state.resellerBusy && state.auditLogs.isEmpty()) CircularProgressIndicator(Modifier.padding(10.dp))
+                if (state.auditLogs.isEmpty() && !state.resellerBusy) Text(t("no_logs"), Modifier.padding(12.dp))
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    itemsIndexed(state.auditLogs) { _, log -> Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(log.resellerName, style = MaterialTheme.typography.titleMedium)
+                        Text("${t("device_id")}: ${log.deviceId}")
+                        Text(t(log.action))
+                        log.durationHours?.let { Text("${t("duration")}: $it h") }
+                        log.newExpiresAt?.let { Text("${t("new_expiry")}: $it") }
+                        Text("${t("created")}: ${log.createdAt}", style = MaterialTheme.typography.bodySmall)
+                    } } }
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxSize().padding(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(state.resellerName, vm::updateResellerName, Modifier.weight(1f), label = { Text(t("name")) }, singleLine = true)
+                    Button(onClick = vm::createReseller, enabled = state.resellerName.isNotBlank() && !state.resellerBusy) { Text(t("create")) }
+                }
+                LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    itemsIndexed(state.resellers) { _, item -> Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {
+                        Text(item.name, style = MaterialTheme.typography.titleMedium)
+                        Text("${t(if (item.isActive) "active" else "inactive")} · ${item.createdAt}", style = MaterialTheme.typography.bodySmall)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Switch(item.isActive, { vm.setResellerActive(item, it) })
+                            Spacer(Modifier.weight(1f))
+                            OutlinedButton(onClick = { vm.rotateReseller(item) }, enabled = !state.resellerBusy) { Text(t("rotate")) }
+                        }
+                    } } }
+                }
+            }
+        }
+    }
+    state.oneTimeToken?.let { token ->
+        val clipboard = LocalClipboardManager.current
+        AlertDialog(onDismissRequest = vm::dismissOneTimeToken, title = { Text(t("token_title")) }, text = { Column { Text(t("token_warning")); Text(token, modifier = Modifier.padding(top = 8.dp)) } }, confirmButton = { TextButton(onClick = { clipboard.setText(AnnotatedString(token)) }) { Text(t("copy")) } }, dismissButton = { TextButton(onClick = vm::dismissOneTimeToken) { Text(t("close")) } })
+    }
 }

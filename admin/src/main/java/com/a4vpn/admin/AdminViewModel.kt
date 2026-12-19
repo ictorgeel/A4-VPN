@@ -7,6 +7,8 @@ import com.a4vpn.admin.data.ConflictException
 import com.a4vpn.admin.data.CredentialStore
 import com.a4vpn.admin.data.AdminDevice
 import com.a4vpn.admin.data.AdminDeviceSummary
+import com.a4vpn.admin.data.AdminReseller
+import com.a4vpn.admin.data.AdminAuditLog
 import com.a4vpn.admin.data.GitHubRepository
 import com.a4vpn.admin.data.RemoteConfig
 import com.a4vpn.admin.data.VipAdminRepository
@@ -42,15 +44,36 @@ data class AdminUiState(
     val busy: Boolean = false,
     val message: String? = null,
     val error: String? = null,
-    val editingIndex: Int? = null
+    val editingIndex: Int? = null,
+    val locale: String = "en",
+    val resellers: List<AdminReseller> = emptyList(),
+    val auditLogs: List<AdminAuditLog> = emptyList(),
+    val selectedResellerId: Int? = null,
+    val auditDeviceQuery: String = "",
+    val auditAction: String = "",
+    val resellerName: String = "",
+    val resellerBusy: Boolean = false,
+    val oneTimeToken: String? = null
 )
 
 class AdminViewModel(app: Application) : AndroidViewModel(app) {
     private val store = CredentialStore(app)
     private val api = GitHubRepository()
     private val vipApi = VipAdminRepository()
-    private val _state = MutableStateFlow(AdminUiState(settings = store.readSettings(), token = store.readToken(), vipApiBaseUrl = store.readVipApiBaseUrl(), vipAdminKey = store.readVipAdminKey()))
+    private val _state = MutableStateFlow(AdminUiState(settings = store.readSettings(), token = store.readToken(), vipApiBaseUrl = store.readVipApiBaseUrl(), vipAdminKey = store.readVipAdminKey(), locale = store.readLocale()))
     val state = _state.asStateFlow()
+
+    fun setLocale(locale: String) { store.saveLocale(locale); _state.value = _state.value.copy(locale = if (locale == "my") "my" else "en") }
+    fun updateResellerName(name: String) { _state.value = _state.value.copy(resellerName = name) }
+    fun selectAuditReseller(id: Int?) { _state.value = _state.value.copy(selectedResellerId = id); refreshAuditLogs() }
+    fun setAuditDeviceQuery(query: String) { _state.value = _state.value.copy(auditDeviceQuery = query); refreshAuditLogs() }
+    fun setAuditAction(action: String) { _state.value = _state.value.copy(auditAction = action); refreshAuditLogs() }
+    fun refreshResellers() { val s = _state.value; viewModelScope.launch { _state.value = _state.value.copy(resellerBusy = true, error = null); runCatching { vipApi.resellers(s.vipApiBaseUrl, s.vipAdminKey) }.onSuccess { _state.value = _state.value.copy(resellers = it, resellerBusy = false) }.onFailure { _state.value = _state.value.copy(resellerBusy = false, error = it.message ?: "Request failed") } } }
+    fun refreshAuditLogs() { val s = _state.value; viewModelScope.launch { _state.value = _state.value.copy(resellerBusy = true, error = null); runCatching { vipApi.auditLogs(s.vipApiBaseUrl, s.vipAdminKey, s.selectedResellerId, s.auditDeviceQuery, s.auditAction) }.onSuccess { _state.value = _state.value.copy(auditLogs = it, resellerBusy = false) }.onFailure { _state.value = _state.value.copy(resellerBusy = false, error = it.message ?: "Request failed") } } }
+    fun createReseller() { val s = _state.value; if (s.resellerName.isBlank()) return; viewModelScope.launch { _state.value = _state.value.copy(resellerBusy = true, error = null); runCatching { vipApi.createReseller(s.vipApiBaseUrl, s.vipAdminKey, s.resellerName.trim()) }.onSuccess { _state.value = _state.value.copy(resellerBusy = false, resellerName = "", oneTimeToken = it.token); refreshResellers() }.onFailure { _state.value = _state.value.copy(resellerBusy = false, error = it.message ?: "Request failed") } } }
+    fun setResellerActive(item: AdminReseller, active: Boolean) { val s = _state.value; viewModelScope.launch { runCatching { vipApi.setResellerActive(s.vipApiBaseUrl, s.vipAdminKey, item.id, active) }.onSuccess { refreshResellers() }.onFailure { _state.value = _state.value.copy(error = it.message ?: "Request failed") } } }
+    fun rotateReseller(item: AdminReseller) { val s = _state.value; viewModelScope.launch { _state.value = _state.value.copy(resellerBusy = true, error = null); runCatching { vipApi.rotateReseller(s.vipApiBaseUrl, s.vipAdminKey, item.id) }.onSuccess { _state.value = _state.value.copy(resellerBusy = false, oneTimeToken = it.token); refreshResellers() }.onFailure { _state.value = _state.value.copy(resellerBusy = false, error = it.message ?: "Request failed") } } }
+    fun dismissOneTimeToken() { _state.value = _state.value.copy(oneTimeToken = null) }
 
     fun updateSettings(settings: RepoSettings, token: String) { _state.value = _state.value.copy(settings = settings, token = token, error = null, message = null) }
     fun saveCredentials() { store.save(_state.value.settings, _state.value.token); _state.value = _state.value.copy(message = "Settings saved securely") }
