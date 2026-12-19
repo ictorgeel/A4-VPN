@@ -101,16 +101,17 @@ class VipAdminRepository {
 
     private fun openConnection(baseUrl: String, key: String, method: String, endpoint: String): HttpURLConnection {
         val base = baseUrl.trim().trimEnd('/')
+        val cleanKey = key.trim()
         if (!base.startsWith("https://")) throw IOException("VIP API base URL must start with https://")
-        if (key.isBlank()) throw IOException("Enter the Admin API key in Settings")
+        if (cleanKey.isEmpty()) throw IOException("Enter the Admin API key in Settings")
         return (URL("$base/api/v1/admin/$endpoint").openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = 12_000
             readTimeout = 15_000
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
             setRequestProperty("Accept", "application/json")
-            setRequestProperty("Authorization", "Bearer ${key.trim()}")
-            setRequestProperty("x-admin-key", key.trim())
+            setRequestProperty("Authorization", "Bearer $cleanKey")
+            setRequestProperty("x-admin-key", cleanKey)
         }
     }
 

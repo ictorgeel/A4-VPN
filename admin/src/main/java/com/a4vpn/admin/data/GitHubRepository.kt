@@ -31,7 +31,7 @@ class CredentialStore(context: Context) {
     )
     fun readToken() = prefs.getString("token", "") ?: ""
     fun readVipApiBaseUrl() = prefs.getString("vip_api_base_url", "https://a4vipapi-377pa6j6.manus.space") ?: "https://a4vipapi-377pa6j6.manus.space"
-    fun readVipAdminKey() = prefs.getString("vip_admin_key", "") ?: ""
+    fun readVipAdminKey() = prefs.getString("vip_admin_key", "")?.trim().orEmpty()
     fun readLocale() = prefs.getString("admin_locale", "en")?.takeIf { it == "my" } ?: "en"
     fun saveLocale(locale: String) { prefs.edit().putString("admin_locale", if (locale == "my") "my" else "en").apply() }
     fun save(settings: RepoSettings, token: String) { prefs.edit().putString("owner", settings.owner).putString("repo", settings.repo).putString("branch", settings.branch).putString("path", settings.path).putString("token", token).apply() }

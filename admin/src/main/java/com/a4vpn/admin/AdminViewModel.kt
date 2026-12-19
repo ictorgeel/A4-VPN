@@ -78,7 +78,7 @@ class AdminViewModel(app: Application) : AndroidViewModel(app) {
     fun updateSettings(settings: RepoSettings, token: String) { _state.value = _state.value.copy(settings = settings, token = token, error = null, message = null) }
     fun saveCredentials() { store.save(_state.value.settings, _state.value.token); _state.value = _state.value.copy(message = "Settings saved securely") }
     fun updateVipApi(baseUrl: String, key: String) { _state.value = _state.value.copy(vipApiBaseUrl = baseUrl, vipAdminKey = key) }
-    fun saveVipApiCredentials() { val s = _state.value; store.saveVipApi(s.vipApiBaseUrl, s.vipAdminKey); _state.value = s.copy(message = "VIP API settings saved securely", error = null) }
+    fun saveVipApiCredentials() { val s = _state.value; val baseUrl = s.vipApiBaseUrl.trim().trimEnd('/'); val key = s.vipAdminKey.trim(); store.saveVipApi(baseUrl, key); _state.value = s.copy(vipApiBaseUrl = baseUrl, vipAdminKey = key, message = "VIP API settings saved securely", error = null) }
     fun updateVipDeviceId(value: String) { _state.value = _state.value.copy(vipDeviceId = value, vipStatus = null, vipExpiresAt = null, error = null) }
     fun updateVipDuration(months: Int? = null, days: Int? = null, hours: Int? = null) { val s = _state.value; _state.value = s.copy(vipMonths = months?.coerceIn(0, 12) ?: s.vipMonths, vipDays = days?.coerceIn(0, 30) ?: s.vipDays, vipHours = hours?.coerceIn(0, 720) ?: s.vipHours) }
     fun lookupVip() = performVipRequest { s -> vipApi.lookup(s.vipApiBaseUrl, s.vipAdminKey, s.vipDeviceId.trim()) }
