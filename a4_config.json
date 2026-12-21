@@ -343,6 +343,37 @@
           "Host": "a3w6v3vb6j.linemo.lol"
         }
       }
+    },
+    {
+      "accessTier": "VIP",
+      "protocol": "VLESS",
+      "type": "vless",
+      "tag": "UnitedStates",
+      "server": "hy8lofap0t.youana.lol",
+      "server_port": 443,
+      "enabled": true,
+      "uuid": "d11bb501-8487-443d-91dc-8839e52f4242",
+      "encryption": "none",
+      "tls": {
+        "server_name": "hy8lofap0t.youana.lol",
+        "insecure": false,
+        "alpn": [
+          "http\/1.1"
+        ],
+        "fragment": false,
+        "utls": {
+          "enabled": true,
+          "fingerprint": "firefox"
+        },
+        "enabled": true
+      },
+      "transport": {
+        "type": "ws",
+        "path": "\/",
+        "headers": {
+          "Host": "hy8lofap0t.youana.lol"
+        }
+      }
     }
   ]
 }
