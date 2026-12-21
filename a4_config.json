@@ -199,6 +199,37 @@
           "Host": "lw4vn9xh44.linemo.lol"
         }
       }
+    },
+    {
+      "accessTier": "VIP",
+      "protocol": "VLESS",
+      "type": "vless",
+      "tag": "Japan",
+      "server": "jy82uyimks.emivor.lol",
+      "server_port": 443,
+      "enabled": true,
+      "uuid": "fc93af1e-75ad-4b65-b58e-707616778f38",
+      "encryption": "none",
+      "tls": {
+        "server_name": "jy82uyimks.emivor.lol",
+        "insecure": false,
+        "alpn": [
+          "http\/1.1"
+        ],
+        "fragment": false,
+        "utls": {
+          "enabled": true,
+          "fingerprint": "firefox"
+        },
+        "enabled": true
+      },
+      "transport": {
+        "type": "ws",
+        "path": "\/",
+        "headers": {
+          "Host": "jy82uyimks.emivor.lol"
+        }
+      }
     }
   ]
 }
