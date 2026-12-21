@@ -266,7 +266,7 @@
       "accessTier": "VIP",
       "protocol": "VLESS",
       "type": "vless",
-      "tag": "Singapore",
+      "tag": "Singapore_VIP",
       "server": "dczm5licyq.linemo.lol",
       "server_port": 443,
       "enabled": true,
