@@ -111,7 +111,7 @@
       "accessTier": "Free",
       "protocol": "VLESS",
       "type": "vless",
-      "tag": "Singapore",
+      "tag": "Singapore(1)",
       "server": "ce7onpjzgr.linemo.lol",
       "server_port": 443,
       "enabled": true,
