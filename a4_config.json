@@ -312,6 +312,37 @@
         "fragment": false,
         "enabled": true
       }
+    },
+    {
+      "accessTier": "VIP",
+      "protocol": "VLESS",
+      "type": "vless",
+      "tag": "Singapore_VIP",
+      "server": "a3w6v3vb6j.linemo.lol",
+      "server_port": 443,
+      "enabled": true,
+      "uuid": "8b1e2928-e3b6-44a6-8629-ff522772ca72",
+      "encryption": "none",
+      "tls": {
+        "server_name": "a3w6v3vb6j.linemo.lol",
+        "insecure": false,
+        "alpn": [
+          "http\/1.1"
+        ],
+        "fragment": false,
+        "utls": {
+          "enabled": true,
+          "fingerprint": "safari"
+        },
+        "enabled": true
+      },
+      "transport": {
+        "type": "ws",
+        "path": "\/",
+        "headers": {
+          "Host": "a3w6v3vb6j.linemo.lol"
+        }
+      }
     }
   ]
 }
