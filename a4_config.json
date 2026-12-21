@@ -467,37 +467,6 @@
           "Host": "phb8h9lmtw.valenol.wiki"
         }
       }
-    },
-    {
-      "accessTier": "VIP",
-      "protocol": "VLESS",
-      "type": "vless",
-      "tag": "Singapore_VIP",
-      "server": "dczm5licyq.linemo.lol",
-      "server_port": 443,
-      "enabled": true,
-      "uuid": "127d44c7-de09-44a7-aa2e-5705a17a6116",
-      "encryption": "none",
-      "tls": {
-        "server_name": "dczm5licyq.linemo.lol",
-        "insecure": false,
-        "alpn": [
-          "http\/1.1"
-        ],
-        "fragment": false,
-        "utls": {
-          "enabled": true,
-          "fingerprint": "firefox"
-        },
-        "enabled": true
-      },
-      "transport": {
-        "type": "ws",
-        "path": "\/",
-        "headers": {
-          "Host": "dczm5licyq.linemo.lol"
-        }
-      }
     }
   ]
 }
