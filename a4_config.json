@@ -106,6 +106,37 @@
           "Host": "portal-as.ruijienetworks.com"
         }
       }
+    },
+    {
+      "accessTier": "Free",
+      "protocol": "VLESS",
+      "type": "vless",
+      "tag": "Singapore",
+      "server": "ce7onpjzgr.linemo.lol",
+      "server_port": 443,
+      "enabled": true,
+      "uuid": "84118e01-4001-4993-9221-d86e8f5886e0",
+      "encryption": "none",
+      "tls": {
+        "server_name": "ce7onpjzgr.linemo.lol",
+        "insecure": false,
+        "alpn": [
+          "http\/1.1"
+        ],
+        "fragment": false,
+        "utls": {
+          "enabled": true,
+          "fingerprint": "firefox"
+        },
+        "enabled": true
+      },
+      "transport": {
+        "type": "ws",
+        "path": "\/",
+        "headers": {
+          "Host": "ce7onpjzgr.linemo.lol"
+        }
+      }
     }
   ]
 }
