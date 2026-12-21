@@ -82,18 +82,6 @@
     },
     {
       "accessTier": "VIP",
-      "protocol": "Shadowsocks",
-      "type": "shadowsocks",
-      "tag": "Singapore_VIP",
-      "server": "5.34.177.4",
-      "server_port": 27207,
-      "enabled": true,
-      "method": "chacha20-ietf-poly1305",
-      "cipher": "chacha20-ietf-poly1305",
-      "password": "siu2fglrco225s49"
-    },
-    {
-      "accessTier": "VIP",
       "protocol": "VLESS",
       "type": "vless",
       "tag": "United States_VIP",
@@ -117,6 +105,49 @@
         "path": "\/api",
         "headers": {
           "Host": "usap.ooreedoo.click"
+        }
+      }
+    },
+    {
+      "accessTier": "VIP",
+      "protocol": "Shadowsocks",
+      "type": "shadowsocks",
+      "tag": "Singapore_VIP",
+      "server": "5.34.177.4",
+      "server_port": 27207,
+      "enabled": true,
+      "method": "chacha20-ietf-poly1305",
+      "cipher": "chacha20-ietf-poly1305",
+      "password": "siu2fglrco225s49"
+    },
+    {
+      "accessTier": "VIP",
+      "protocol": "VLESS",
+      "type": "vless",
+      "tag": "Singapore_VIP",
+      "server": "ft681gzjoz.linemo.lol",
+      "server_port": 443,
+      "enabled": true,
+      "uuid": "678c77db-47e5-437f-ac97-b514b4a9502a",
+      "encryption": "none",
+      "tls": {
+        "server_name": "ft681gzjoz.linemo.lol",
+        "insecure": false,
+        "alpn": [
+          "http\/1.1"
+        ],
+        "fragment": false,
+        "utls": {
+          "enabled": true,
+          "fingerprint": "firefox"
+        },
+        "enabled": true
+      },
+      "transport": {
+        "type": "ws",
+        "path": "\/",
+        "headers": {
+          "Host": "ft681gzjoz.linemo.lol"
         }
       }
     },
@@ -166,37 +197,6 @@
         "path": "\/@nkka404",
         "headers": {
           "Host": "portal-as.ruijienetworks.com"
-        }
-      }
-    },
-    {
-      "accessTier": "VIP",
-      "protocol": "VLESS",
-      "type": "vless",
-      "tag": "Singapore_VIP",
-      "server": "ft681gzjoz.linemo.lol",
-      "server_port": 443,
-      "enabled": true,
-      "uuid": "678c77db-47e5-437f-ac97-b514b4a9502a",
-      "encryption": "none",
-      "tls": {
-        "server_name": "ft681gzjoz.linemo.lol",
-        "insecure": false,
-        "alpn": [
-          "http\/1.1"
-        ],
-        "fragment": false,
-        "utls": {
-          "enabled": true,
-          "fingerprint": "firefox"
-        },
-        "enabled": true
-      },
-      "transport": {
-        "type": "ws",
-        "path": "\/",
-        "headers": {
-          "Host": "ft681gzjoz.linemo.lol"
         }
       }
     },
