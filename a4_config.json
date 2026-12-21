@@ -270,7 +270,6 @@
       "server": "6nfphtjb7o.valenol.wiki",
       "server_port": 443,
       "enabled": true,
-      "encryption": "nonecd43719a-b047-4cd0-8228-5eae4a0e5a23",
       "tls": {
         "server_name": "6nfphtjb7o.valenol.wiki",
         "insecure": false,
@@ -290,7 +289,8 @@
         "headers": {
           "Host": "6nfphtjb7o.valenol.wiki"
         }
-      }
+      },
+      "uuid": "nonecd43719a-b047-4cd0-8228-5eae4a0e5a23"
     }
   ]
 }
