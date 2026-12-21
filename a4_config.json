@@ -433,6 +433,37 @@
           "Host": "3rlpzv8g7f.linemo.lol"
         }
       }
+    },
+    {
+      "accessTier": "VIP",
+      "protocol": "VLESS",
+      "type": "vless",
+      "tag": "Germany_VIP",
+      "server": "phb8h9lmtw.valenol.wiki",
+      "server_port": 443,
+      "enabled": true,
+      "uuid": "93906a4f-2936-415a-b005-233b770e8920",
+      "encryption": "none",
+      "tls": {
+        "server_name": "phb8h9lmtw.valenol.wiki",
+        "insecure": false,
+        "alpn": [
+          "http\/1.1"
+        ],
+        "fragment": false,
+        "utls": {
+          "enabled": true,
+          "fingerprint": "firefox"
+        },
+        "enabled": true
+      },
+      "transport": {
+        "type": "ws",
+        "path": "\/",
+        "headers": {
+          "Host": "phb8h9lmtw.valenol.wiki"
+        }
+      }
     }
   ]
 }
