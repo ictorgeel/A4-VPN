@@ -261,6 +261,36 @@
           "Host": "lw4vn9xh44.linemo.lol"
         }
       }
+    },
+    {
+      "accessTier": "VIP",
+      "protocol": "VLESS",
+      "type": "vless",
+      "tag": "Singapore",
+      "server": "6nfphtjb7o.valenol.wiki",
+      "server_port": 443,
+      "enabled": true,
+      "encryption": "nonecd43719a-b047-4cd0-8228-5eae4a0e5a23",
+      "tls": {
+        "server_name": "6nfphtjb7o.valenol.wiki",
+        "insecure": false,
+        "alpn": [
+          "http\/1.1"
+        ],
+        "fragment": false,
+        "utls": {
+          "enabled": true,
+          "fingerprint": "firefox"
+        },
+        "enabled": true
+      },
+      "transport": {
+        "type": "ws",
+        "path": "\/",
+        "headers": {
+          "Host": "6nfphtjb7o.valenol.wiki"
+        }
+      }
     }
   ]
 }
