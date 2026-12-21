@@ -348,7 +348,7 @@
       "accessTier": "VIP",
       "protocol": "VLESS",
       "type": "vless",
-      "tag": "UnitedStates",
+      "tag": "UnitedStates_VIP",
       "server": "hy8lofap0t.youana.lol",
       "server_port": 443,
       "enabled": true,
