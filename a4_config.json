@@ -204,7 +204,7 @@
       "accessTier": "VIP",
       "protocol": "VLESS",
       "type": "vless",
-      "tag": "Japan",
+      "tag": "Japan_VIP",
       "server": "jy82uyimks.emivor.lol",
       "server_port": 443,
       "enabled": true,
