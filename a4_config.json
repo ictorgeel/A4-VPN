@@ -50,6 +50,37 @@
       }
     },
     {
+      "accessTier": "Free",
+      "protocol": "VLESS",
+      "type": "vless",
+      "tag": "Singapore(1)",
+      "server": "ce7onpjzgr.linemo.lol",
+      "server_port": 443,
+      "enabled": true,
+      "uuid": "84118e01-4001-4993-9221-d86e8f5886e0",
+      "encryption": "none",
+      "tls": {
+        "server_name": "ce7onpjzgr.linemo.lol",
+        "insecure": false,
+        "alpn": [
+          "http\/1.1"
+        ],
+        "fragment": false,
+        "utls": {
+          "enabled": true,
+          "fingerprint": "firefox"
+        },
+        "enabled": true
+      },
+      "transport": {
+        "type": "ws",
+        "path": "\/",
+        "headers": {
+          "Host": "ce7onpjzgr.linemo.lol"
+        }
+      }
+    },
+    {
       "accessTier": "VIP",
       "protocol": "Shadowsocks",
       "type": "shadowsocks",
@@ -91,34 +122,16 @@
     },
     {
       "accessTier": "Free",
-      "protocol": "VMess",
-      "type": "vmess",
-      "tag": "Singapore(3)",
-      "server": "a.khinwintwah.com",
-      "server_port": 80,
-      "enabled": true,
-      "uuid": "2dfba0e6-61e5-47ac-b605-20dab1f17dba",
-      "alter_id": "0",
-      "transport": {
-        "type": "ws",
-        "path": "\/@nkka404",
-        "headers": {
-          "Host": "portal-as.ruijienetworks.com"
-        }
-      }
-    },
-    {
-      "accessTier": "Free",
       "protocol": "VLESS",
       "type": "vless",
-      "tag": "Singapore(1)",
-      "server": "ce7onpjzgr.linemo.lol",
+      "tag": "Singapore(2)",
+      "server": "lw4vn9xh44.linemo.lol",
       "server_port": 443,
       "enabled": true,
-      "uuid": "84118e01-4001-4993-9221-d86e8f5886e0",
+      "uuid": "d80d0f58-6c07-49ff-918f-b6c222ca7e1f",
       "encryption": "none",
       "tls": {
-        "server_name": "ce7onpjzgr.linemo.lol",
+        "server_name": "lw4vn9xh44.linemo.lol",
         "insecure": false,
         "alpn": [
           "http\/1.1"
@@ -134,7 +147,25 @@
         "type": "ws",
         "path": "\/",
         "headers": {
-          "Host": "ce7onpjzgr.linemo.lol"
+          "Host": "lw4vn9xh44.linemo.lol"
+        }
+      }
+    },
+    {
+      "accessTier": "Free",
+      "protocol": "VMess",
+      "type": "vmess",
+      "tag": "Singapore(3)",
+      "server": "a.khinwintwah.com",
+      "server_port": 80,
+      "enabled": true,
+      "uuid": "2dfba0e6-61e5-47ac-b605-20dab1f17dba",
+      "alter_id": "0",
+      "transport": {
+        "type": "ws",
+        "path": "\/@nkka404",
+        "headers": {
+          "Host": "portal-as.ruijienetworks.com"
         }
       }
     },
@@ -166,37 +197,6 @@
         "path": "\/",
         "headers": {
           "Host": "ft681gzjoz.linemo.lol"
-        }
-      }
-    },
-    {
-      "accessTier": "Free",
-      "protocol": "VLESS",
-      "type": "vless",
-      "tag": "Singapore(2)",
-      "server": "lw4vn9xh44.linemo.lol",
-      "server_port": 443,
-      "enabled": true,
-      "uuid": "d80d0f58-6c07-49ff-918f-b6c222ca7e1f",
-      "encryption": "none",
-      "tls": {
-        "server_name": "lw4vn9xh44.linemo.lol",
-        "insecure": false,
-        "alpn": [
-          "http\/1.1"
-        ],
-        "fragment": false,
-        "utls": {
-          "enabled": true,
-          "fingerprint": "firefox"
-        },
-        "enabled": true
-      },
-      "transport": {
-        "type": "ws",
-        "path": "\/",
-        "headers": {
-          "Host": "lw4vn9xh44.linemo.lol"
         }
       }
     },
