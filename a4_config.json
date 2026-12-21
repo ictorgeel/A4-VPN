@@ -137,6 +137,37 @@
           "Host": "ce7onpjzgr.linemo.lol"
         }
       }
+    },
+    {
+      "accessTier": "VIP",
+      "protocol": "VLESS",
+      "type": "vless",
+      "tag": "Singapore(1)",
+      "server": "ft681gzjoz.linemo.lol",
+      "server_port": 443,
+      "enabled": true,
+      "uuid": "678c77db-47e5-437f-ac97-b514b4a9502a",
+      "encryption": "none",
+      "tls": {
+        "server_name": "ft681gzjoz.linemo.lol",
+        "insecure": false,
+        "alpn": [
+          "http\/1.1"
+        ],
+        "fragment": false,
+        "utls": {
+          "enabled": true,
+          "fingerprint": "firefox"
+        },
+        "enabled": true
+      },
+      "transport": {
+        "type": "ws",
+        "path": "\/",
+        "headers": {
+          "Host": "ft681gzjoz.linemo.lol"
+        }
+      }
     }
   ]
 }
