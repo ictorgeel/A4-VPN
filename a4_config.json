@@ -405,6 +405,34 @@
           "Host": "a3w6v3vb6j.linemo.lol"
         }
       }
+    },
+    {
+      "accessTier": "VIP",
+      "protocol": "VLESS",
+      "type": "vless",
+      "tag": "Malaysia_VIP",
+      "server": "3rlpzv8g7f.linemo.lol",
+      "server_port": 443,
+      "enabled": true,
+      "uuid": "e41d50dc-e2d6-4491-a7b2-fa8ecbfe3171",
+      "encryption": "none",
+      "tls": {
+        "server_name": "3rlpzv8g7f.linemo.lol",
+        "insecure": false,
+        "fragment": false,
+        "utls": {
+          "enabled": true,
+          "fingerprint": "firefox"
+        },
+        "enabled": true
+      },
+      "transport": {
+        "type": "ws",
+        "path": "\/",
+        "headers": {
+          "Host": "3rlpzv8g7f.linemo.lol"
+        }
+      }
     }
   ]
 }
