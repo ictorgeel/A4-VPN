@@ -173,7 +173,7 @@
       "accessTier": "VIP",
       "protocol": "VLESS",
       "type": "vless",
-      "tag": "Singapore(1)",
+      "tag": "Singapore_VIP",
       "server": "ft681gzjoz.linemo.lol",
       "server_port": 443,
       "enabled": true,
