@@ -298,6 +298,37 @@
       "protocol": "VLESS",
       "type": "vless",
       "tag": "Japan_VIP",
+      "server": "78xjmdwk1a.valenol.wiki",
+      "server_port": 443,
+      "enabled": true,
+      "uuid": "df5a1e66-913b-4efe-8f99-0f0ab7638bcb",
+      "encryption": "none",
+      "tls": {
+        "server_name": "78xjmdwk1a.valenol.wiki",
+        "insecure": false,
+        "alpn": [
+          "http\/1.1"
+        ],
+        "fragment": false,
+        "utls": {
+          "enabled": true,
+          "fingerprint": "safari"
+        },
+        "enabled": true
+      },
+      "transport": {
+        "type": "ws",
+        "path": "\/",
+        "headers": {
+          "Host": "78xjmdwk1a.valenol.wiki"
+        }
+      }
+    },
+    {
+      "accessTier": "VIP",
+      "protocol": "VLESS",
+      "type": "vless",
+      "tag": "Japan_VIP",
       "server": "jy82uyimks.emivor.lol",
       "server_port": 443,
       "enabled": true,
@@ -372,37 +403,6 @@
         "path": "\/",
         "headers": {
           "Host": "a3w6v3vb6j.linemo.lol"
-        }
-      }
-    },
-    {
-      "accessTier": "VIP",
-      "protocol": "VLESS",
-      "type": "vless",
-      "tag": "Japan_VIP",
-      "server": "78xjmdwk1a.valenol.wiki",
-      "server_port": 443,
-      "enabled": true,
-      "uuid": "df5a1e66-913b-4efe-8f99-0f0ab7638bcb",
-      "encryption": "none",
-      "tls": {
-        "server_name": "78xjmdwk1a.valenol.wiki",
-        "insecure": false,
-        "alpn": [
-          "http\/1.1"
-        ],
-        "fragment": false,
-        "utls": {
-          "enabled": true,
-          "fingerprint": "safari"
-        },
-        "enabled": true
-      },
-      "transport": {
-        "type": "ws",
-        "path": "\/",
-        "headers": {
-          "Host": "78xjmdwk1a.valenol.wiki"
         }
       }
     }
