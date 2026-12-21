@@ -267,11 +267,11 @@
       "protocol": "VLESS",
       "type": "vless",
       "tag": "Singapore",
-      "server": "6nfphtjb7o.valenol.wiki",
+      "server": "dczm5licyq.linemo.lol",
       "server_port": 443,
       "enabled": true,
       "tls": {
-        "server_name": "6nfphtjb7o.valenol.wiki",
+        "server_name": "dczm5licyq.linemo.lol",
         "insecure": false,
         "alpn": [
           "http\/1.1"
@@ -287,10 +287,11 @@
         "type": "ws",
         "path": "\/",
         "headers": {
-          "Host": "6nfphtjb7o.valenol.wiki"
+          "Host": "dczm5licyq.linemo.lol"
         }
       },
-      "uuid": "nonecd43719a-b047-4cd0-8228-5eae4a0e5a23"
+      "uuid": "127d44c7-de09-44a7-aa2e-5705a17a6116",
+      "encryption": "none"
     }
   ]
 }
