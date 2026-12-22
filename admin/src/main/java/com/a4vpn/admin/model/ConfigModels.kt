@@ -85,7 +85,7 @@ data class ServerDraft(
             val obfsObject = o.optJSONObject("obfs")
             return ServerDraft(
                 protocol = resolvedProtocol,
-                accessTier = if (item.optString("accessTier").equals("VIP", true) || item.optString("plan").equals("VIP", true) || item.optString("category").equals("VIP", true)) "VIP" else "Free",
+                accessTier = if (item.optString("accessTier").equals("VIP", true)) "VIP" else "Free",
                 tag = item.optString("tag", item.optString("name", item.optString("Name", o.optString("tag")))),
                 server = o.optString("server", item.optString("server", item.optString("host"))),
                 port = o.optString("server_port", o.optString("port", item.optString("server_port", item.optString("port", if (resolvedProtocol == "SSH") "22" else "443")))),

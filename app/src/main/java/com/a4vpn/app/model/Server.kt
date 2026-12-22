@@ -269,19 +269,7 @@ data class Server(
                 query["host"]?.takeIf { it.isNotBlank() }?.let { transport.put("headers", JSONObject().put("Host", it)) }
                 outbound.put("transport", transport)
             }
-            val tier = when {
-                source.optString("accessTier").equals("VIP", true) || source.optString("plan").equals("VIP", true) -> "VIP"
-                else -> "Free"
-            }
-            Server(
-                source.optString("id").ifBlank { "server-$index" },
-                source.optString("Name", source.optString("name", "VLESS ${index + 1}")),
-                source.optString("category", source.optString("Category", "Servers")),
-                tier,
-                "VLESS",
-                outbound,
-                enabled = !source.has("enabled") || source.optBoolean("enabled", true),
-            )
+            Server(source.optString("id").ifBlank { "server-$index" }, source.optString("Name", "VLESS ${index + 1}"), source.optString("Category", "Servers"), "Free", "VLESS", outbound)
         }.getOrNull()
     }
 }
