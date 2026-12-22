@@ -9,6 +9,7 @@ import android.net.VpnService
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
+import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import com.a4vpn.app.Constants
 import com.a4vpn.app.ui.AppStrings
@@ -45,13 +46,27 @@ class A4VpnService : VpnService() {
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var callbackThread: HandlerThread? = null
 
+    override fun onCreate() {
+        super.onCreate()
+        if (hasReconnectIntent()) {
+            activeServer = restoreServer()
+            registerNetworkCallback()
+        }
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == Constants.ACTION_DISCONNECT) {
             disconnectNow(startId)
             return START_NOT_STICKY
         }
         if (intent?.action == Constants.ACTION_REFRESH_NOTIFICATION) {
-            if (manager != null || startupJob?.isActive == true || waitingForNetwork) startForeground(7, notification())
+            if (hasReconnectIntent()) {
+                activeServer = activeServer ?: restoreServer()
+                registerNetworkCallback()
+                startForeground(7, notification())
+                if (hasUsableInternet()) recoverIfNetworkIsAvailable() else stopForNetworkLoss()
+            }
+            if (manager != null || startupJob?.isActive == true || networkRetryJob?.isActive == true || reconnectScheduled || waitingForNetwork) startForeground(7, notification())
             else stopSelf(startId)
             return START_NOT_STICKY
         }
@@ -63,11 +78,43 @@ class A4VpnService : VpnService() {
             stopSelf(startId)
             return START_NOT_STICKY
         }
-        if (startupJob?.isActive == true || manager != null) return START_STICKY
+        activeServer = selected
+        if (hasReconnectIntent()) registerNetworkCallback()
+        if (manager != null && !hasUsableInternet()) {
+            stopForNetworkLoss()
+            return START_STICKY
+        }
+        if (manager != null) {
+            val lostAt = preferences.getLong(Constants.NETWORK_LOST_AT_MS, 0L)
+            val networkNow = connectivity.activeNetwork?.toString().orEmpty()
+            val previousNetwork = preferences.getString(Constants.VPN_LAST_NETWORK_HANDLE, "").orEmpty()
+            val changedNetwork = networkNow.isNotBlank() && previousNetwork.isNotBlank() && networkNow != previousNetwork
+            if (changedNetwork || (lostAt > 0L && System.currentTimeMillis() - lostAt >= LONG_OUTAGE_RESTART_MS)) {
+                val staleManager = manager
+                manager = null
+                healthJob?.cancel(); healthJob = null
+                reconnectScheduled = true
+                staleManager?.stop()
+                reconnectScheduled = false
+            } else {
+                broadcastState(true)
+                return START_STICKY
+            }
+        }
+        if (startupJob?.isActive == true) {
+            broadcastState(false, null, reconnecting = true)
+            return START_STICKY
+        }
         stopping = false
         activeServer = selected
         persistServer(selected)
-        preferences.edit().putBoolean(Constants.VPN_AUTO_RECONNECT, true).apply()
+        preferences.edit()
+            .putBoolean(Constants.VPN_AUTO_RECONNECT, true)
+            .putBoolean(Constants.WAS_CONNECTED_BEFORE_LOSS, true)
+            .putBoolean(Constants.USER_REQUESTED_DISCONNECT, false)
+            .putString(Constants.LAST_SERVER_ID, selected.id)
+            .putLong(Constants.NETWORK_LOST_AT_MS, preferences.getLong(Constants.NETWORK_LOST_AT_MS, 0L))
+            .commit()
         registerNetworkCallback()
         startForeground(7, notification())
         LogStore.add("VPN foreground service started for ${selected.name}")
@@ -85,9 +132,16 @@ class A4VpnService : VpnService() {
             .put("id", server.id).put("name", server.name).put("category", server.category)
             .put("plan", server.plan).put("protocol", server.protocol)
             .put("outbound", server.outbound).put("enabled", server.enabled)
-        preferences.edit().putString(Constants.LAST_CONNECTED_SERVER_ID, server.id)
-            .putString(Constants.LAST_CONNECTED_SERVER_JSON, saved.toString()).apply()
+        preferences.edit().putString(Constants.LAST_SERVER_ID, server.id)
+            .putString(Constants.LAST_CONNECTED_SERVER_ID, server.id)
+            .putString(Constants.LAST_CONNECTED_SERVER_JSON, saved.toString()).commit()
     }
+
+    private fun hasReconnectIntent(): Boolean =
+        preferences.getBoolean(Constants.VPN_AUTO_RECONNECT, false) &&
+            !preferences.getBoolean(Constants.USER_REQUESTED_DISCONNECT, false) &&
+            (preferences.getBoolean(Constants.WAS_CONNECTED_BEFORE_LOSS, false) ||
+                !preferences.contains(Constants.WAS_CONNECTED_BEFORE_LOSS))
 
     private fun restoreServer(): Server? = runCatching {
         val raw = preferences.getString(Constants.LAST_CONNECTED_SERVER_JSON, null) ?: return null
@@ -96,7 +150,14 @@ class A4VpnService : VpnService() {
     }.getOrNull()
 
     private fun clearReconnectPreference() {
-        preferences.edit().putBoolean(Constants.VPN_AUTO_RECONNECT, false).apply()
+        preferences.edit()
+            .putBoolean(Constants.VPN_AUTO_RECONNECT, false)
+            .putBoolean(Constants.WAS_CONNECTED_BEFORE_LOSS, false)
+            .putBoolean(Constants.USER_REQUESTED_DISCONNECT, true)
+            .remove(Constants.NETWORK_LOST_AT_MS)
+            .remove(Constants.VPN_LAST_NETWORK_HANDLE)
+            .remove(Constants.VPN_SESSION_STARTED_AT_MS)
+            .commit()
     }
 
     private fun disconnectNow(startId: Int) {
@@ -113,7 +174,8 @@ class A4VpnService : VpnService() {
         activeServer = null
         waitingForNetwork = false
         ServerJsonHolder.server = null
-        preferences.edit().remove(Constants.LAST_CONNECTED_SERVER_ID).remove(Constants.LAST_CONNECTED_SERVER_JSON).apply()
+        preferences.edit().remove(Constants.LAST_SERVER_ID).remove(Constants.LAST_CONNECTED_SERVER_ID)
+            .remove(Constants.LAST_CONNECTED_SERVER_JSON).apply()
         broadcastState(false)
         stopForeground(true)
         stopSelfResult(startId)
@@ -134,6 +196,12 @@ class A4VpnService : VpnService() {
             } else {
                 manager = candidate
                 waitingForNetwork = false
+                if (preferences.getLong(Constants.VPN_SESSION_STARTED_AT_MS, 0L) <= 0L) {
+                    preferences.edit().putLong(Constants.VPN_SESSION_STARTED_AT_MS, System.currentTimeMillis()).commit()
+                }
+                preferences.edit().remove(Constants.NETWORK_LOST_AT_MS)
+                    .putString(Constants.VPN_LAST_NETWORK_HANDLE, connectivity.activeNetwork?.toString().orEmpty())
+                    .putBoolean(Constants.WAS_CONNECTED_BEFORE_LOSS, true).commit()
                 reconnectTimeoutJob?.cancel(); reconnectTimeoutJob = null
                 broadcastState(true)
                 LogStore.add("VPN tunnel connected: ${selected.name}")
@@ -208,6 +276,22 @@ class A4VpnService : VpnService() {
         startForeground(7, notification())
     }
 
+    private fun stopForNetworkLoss() {
+        preferences.edit()
+            .putBoolean(Constants.WAS_CONNECTED_BEFORE_LOSS, true)
+            .putLong(Constants.NETWORK_LOST_AT_MS, preferences.getLong(Constants.NETWORK_LOST_AT_MS, 0L).takeIf { it > 0L } ?: System.currentTimeMillis())
+            .putString(Constants.LAST_SERVER_ID, activeServer?.id ?: preferences.getString(Constants.LAST_SERVER_ID, ""))
+            .commit()
+        runCatching { setUnderlyingNetworks(null) }
+        healthJob?.cancel(); healthJob = null
+        val previousManager = manager
+        manager = null
+        reconnectScheduled = true
+        previousManager?.stop()
+        reconnectScheduled = false
+        enterWaitingForNetwork()
+    }
+
     private fun startReconnectTimeout() {
         if (reconnectTimeoutJob?.isActive == true) return
         reconnectTimeoutJob = serviceScope.launch {
@@ -226,7 +310,7 @@ class A4VpnService : VpnService() {
         val thread = HandlerThread("A4-service-network").apply { start() }.also { callbackThread = it }
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                if (stopping || !preferences.getBoolean(Constants.VPN_AUTO_RECONNECT, false)) return
+                if (stopping || !hasReconnectIntent()) return
                 networkLossJob?.cancel(); networkLossJob = null
                 // Bind the VPN to the newly available physical network immediately;
                 // only restart libbox after the default route has settled.
@@ -237,25 +321,39 @@ class A4VpnService : VpnService() {
                     val current = connectivity.activeNetwork
                     if (!stopping && current == network && hasUsableInternet()) {
                         runCatching { setUnderlyingNetworks(arrayOf(network)) }
+                        val lostAt = preferences.getLong(Constants.NETWORK_LOST_AT_MS, 0L)
+                        val previousNetwork = preferences.getString(Constants.VPN_LAST_NETWORK_HANDLE, "").orEmpty()
+                        val networkChanged = previousNetwork.isNotBlank() && previousNetwork != network.toString()
+                        val prolongedOutage = lostAt > 0L && System.currentTimeMillis() - lostAt >= LONG_OUTAGE_RESTART_MS
+                        if (manager != null && (networkChanged || prolongedOutage)) {
+                            val staleManager = manager
+                            manager = null
+                            healthJob?.cancel(); healthJob = null
+                            reconnectScheduled = true
+                            staleManager?.stop()
+                            reconnectScheduled = false
+                            LogStore.add("Upstream network changed after idle; restarting sing-box with fresh upstream sockets")
+                        }
                         val server = activeServer ?: restoreServer() ?: return@launch
                         if (manager == null && startupJob?.isActive != true && !reconnectScheduled) {
                             activeServer = server
                             waitingForNetwork = false
                             broadcastState(false, null, reconnecting = true)
                             reconnectScheduled = true
+                            var started = false
                             try {
-                                startEngine(server, 0, reportFailure = false)
+                                started = startEngine(server, 0, reportFailure = false)
                             } finally {
                                 reconnectScheduled = false
-                                if (manager == null && !stopping) startReconnectTimeout()
                             }
+                            if (!started && !stopping) scheduleRetry(server)
                         }
                     }
                 }
             }
 
             override fun onLost(network: Network) {
-                if (stopping || !preferences.getBoolean(Constants.VPN_AUTO_RECONNECT, false)) return
+                if (stopping || !hasReconnectIntent()) return
                 networkRetryJob?.cancel(); networkRetryJob = null
                 networkLossJob?.cancel()
                 networkLossJob = serviceScope.launch {
@@ -265,12 +363,7 @@ class A4VpnService : VpnService() {
                         runCatching { setUnderlyingNetworks(arrayOf(current)) }
                         return@launch
                     }
-                    runCatching { setUnderlyingNetworks(null) }
-                    healthJob?.cancel(); healthJob = null
-                    val previousManager = manager
-                    manager = null
-                    previousManager?.stop()
-                    enterWaitingForNetwork()
+                    stopForNetworkLoss()
                 }
             }
         }
@@ -296,8 +389,58 @@ class A4VpnService : VpnService() {
             capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
     }
 
+    private fun recoverIfNetworkIsAvailable() {
+        if (!hasReconnectIntent() || !hasUsableInternet()) return
+        val server = activeServer ?: restoreServer() ?: return
+        activeServer = server
+        if (manager != null) {
+            val lostAt = preferences.getLong(Constants.NETWORK_LOST_AT_MS, 0L)
+            val networkNow = connectivity.activeNetwork?.toString().orEmpty()
+            val previousNetwork = preferences.getString(Constants.VPN_LAST_NETWORK_HANDLE, "").orEmpty()
+            val changedNetwork = networkNow.isNotBlank() && previousNetwork.isNotBlank() && networkNow != previousNetwork
+            if (!changedNetwork && (lostAt == 0L || System.currentTimeMillis() - lostAt < LONG_OUTAGE_RESTART_MS)) return
+            val stale = manager
+            manager = null
+            reconnectScheduled = true
+            stale?.stop()
+            reconnectScheduled = false
+        }
+        if (startupJob?.isActive == true || reconnectScheduled) return
+        networkRetryJob?.cancel()
+        networkRetryJob = serviceScope.launch {
+            delay(RETRY_DEBOUNCE_MS)
+            if (!stopping && hasReconnectIntent() && hasUsableInternet() && manager == null && startupJob?.isActive != true) {
+                reconnectScheduled = true
+                broadcastState(false, null, reconnecting = true)
+                var started = false
+                try {
+                    started = startEngine(server, 0, reportFailure = false)
+                } finally {
+                    reconnectScheduled = false
+                }
+                if (!started && !stopping) scheduleRetry(server)
+            }
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    override fun onTimeout(startId: Int, foregroundServiceType: Int) {
+        if (hasReconnectIntent()) {
+            stopping = false
+            activeServer = activeServer ?: restoreServer()
+            registerNetworkCallback()
+            startForeground(7, notification())
+            if (hasUsableInternet()) {
+                recoverIfNetworkIsAvailable()
+                if (manager != null && networkRetryJob?.isActive != true) broadcastState(true)
+            } else stopForNetworkLoss()
+        } else {
+            disconnectNow(startId)
+        }
+    }
+
     override fun onDestroy() {
-        val shouldRestore = preferences.getBoolean(Constants.VPN_AUTO_RECONNECT, false)
+        val shouldRestore = hasReconnectIntent()
         stopping = true
         startupJob?.cancel(); startupJob = null
         healthJob?.cancel(); healthJob = null
@@ -362,7 +505,7 @@ class A4VpnService : VpnService() {
             while (isActive && !stopping) {
                 delay(30_000)
                 if (!isActive || stopping) break
-                if (!hasUsableInternet()) { enterWaitingForNetwork(); manager?.stop(); manager = null; break }
+                if (!hasUsableInternet()) { stopForNetworkLoss(); break }
                 if (!verifyTunnelTraffic()) { manager?.stop(); manager = null; handleEngineStopped(); break }
             }
         }
@@ -375,6 +518,7 @@ class A4VpnService : VpnService() {
         private const val RETRY_DEBOUNCE_MS = 1_500L
         private const val NETWORK_LOSS_DEBOUNCE_MS = 2_000L
         private const val RECONNECT_STATUS_TIMEOUT_MS = 45_000L
+        private const val LONG_OUTAGE_RESTART_MS = 60_000L
     }
 
     object ServerJsonHolder { @Volatile var server: Server? = null }
