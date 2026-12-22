@@ -467,6 +467,17 @@
           "Host": "phb8h9lmtw.valenol.wiki"
         }
       }
+    },
+    {
+      "accessTier": "VIP",
+      "protocol": "SSH",
+      "type": "ssh",
+      "tag": "Myanmar",
+      "server": "120.3653.3663",
+      "server_port": 443,
+      "user": "tza",
+      "password": "533322",
+      "enabled": true
     }
   ]
 }
