@@ -36,7 +36,7 @@ object AppStrings {
         "choose_server_title" to "Choose a server", "fetching" to "Refreshing…", "refresh_servers" to "Refresh server list",
         "online_list" to "Online list", "saved_list" to "Saved list", "default_list" to "Default list", "last_fetched" to "Last updated",
         "country_flag_description" to "%1\$s flag", "ping" to "Ping", "signal_strength" to "Signal quality", "ping_pending" to "Checking…", "ping_unavailable" to "— ms", "ping_ms" to "%1\$d ms",
-        "notification_connecting" to "Connecting securely…", "reconnecting" to "RECONNECTING", "waiting_for_network" to "Waiting for internet · will reconnect automatically", "network_restored" to "Internet restored · reconnecting…"
+        "notification_connecting" to "Connecting securely…", "reconnecting" to "RECONNECTING", "waiting_for_network" to "Waiting for internet · will reconnect automatically", "network_restored" to "Internet restored · reconnecting…", "reconnect_timed_out" to "Still trying in the background. Check your connection or tap Connect to retry.", "recovery_in_progress" to "VPN recovery is in progress. Wait before switching servers."
     )
 
     private val my = mapOf(
@@ -67,7 +67,7 @@ object AppStrings {
         "choose_server_title" to "ဆာဗာရွေးရန်", "fetching" to "အသစ်ယူနေသည်…", "refresh_servers" to "ဆာဗာစာရင်းအသစ်ယူရန်",
         "online_list" to "အွန်လိုင်းစာရင်း", "saved_list" to "သိမ်းထားသောစာရင်း", "default_list" to "မူလစာရင်း", "last_fetched" to "နောက်ဆုံးအသစ်ယူချိန်",
         "country_flag_description" to "%1\$s အလံ", "ping" to "တုံ့ပြန်ချိန်", "signal_strength" to "ဆက်သွယ်မှုအရည်အသွေး", "ping_pending" to "စစ်ဆေးနေသည်…", "ping_unavailable" to "— ms", "ping_ms" to "%1\$d ms",
-        "notification_connecting" to "လုံခြုံစွာ ချိတ်ဆက်နေသည်…", "reconnecting" to "ပြန်လည်ချိတ်ဆက်နေသည်", "waiting_for_network" to "အင်တာနက်ကို စောင့်နေသည် · အလိုအလျောက် ပြန်ချိတ်ဆက်ပါမည်", "network_restored" to "အင်တာနက် ပြန်ရပါပြီ · ပြန်ချိတ်ဆက်နေသည်…"
+        "notification_connecting" to "လုံခြုံစွာ ချိတ်ဆက်နေသည်…", "reconnecting" to "ပြန်လည်ချိတ်ဆက်နေသည်", "waiting_for_network" to "အင်တာနက်ကို စောင့်နေသည် · အလိုအလျောက် ပြန်ချိတ်ဆက်ပါမည်", "network_restored" to "အင်တာနက် ပြန်ရပါပြီ · ပြန်ချိတ်ဆက်နေသည်…", "reconnect_timed_out" to "နောက်ကွယ်တွင် ဆက်လက်ကြိုးစားနေပါသည်။ အင်တာနက်စစ်ဆေးပါ သို့မဟုတ် ပြန်ချိတ်ဆက်ရန် နှိပ်ပါ။", "recovery_in_progress" to "VPN ပြန်လည်ချိတ်ဆက်ရန် ကြိုးစားနေပါသည်။ ဆာဗာမပြောင်းမီ ခဏစောင့်ပါ။"
     )
 
     fun text(key: String, language: String, vararg arguments: Any?): String {

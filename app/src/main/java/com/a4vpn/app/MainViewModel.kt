@@ -277,8 +277,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     )
 
     fun selectServer(server: Server) {
-        if (connecting.value || connected.value) {
-            connectionError.value = UiMessage("disconnect_before_switching")
+        if (connecting.value || connected.value || preferences.getBoolean(Constants.VPN_AUTO_RECONNECT, false)) {
+            connectionError.value = UiMessage(
+                if (preferences.getBoolean(Constants.VPN_AUTO_RECONNECT, false) && !connected.value) "recovery_in_progress"
+                else "disconnect_before_switching",
+            )
             return
         }
         if (server.isVip && !vipActive.value) {
