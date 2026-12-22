@@ -90,7 +90,7 @@ class SingBoxManager(
             try {
                 it.startOrReloadService(config, OverrideOptions())
             } catch (error: Throwable) {
-                LogStore.add("sing-box service စတင်၍ မရပါ: ${error.javaClass.simpleName}: ${error.message ?: error}")
+                LogStore.add("sing-box service စတင်၍ မရပါ [${error.javaClass.simpleName}]")
                 throw error
             }
         }
@@ -267,7 +267,10 @@ class SingBoxManager(
     override fun serviceReload() {}
     override fun setSystemProxyEnabled(isEnabled: Boolean) {}
     override fun triggerNativeCrash() {}
-    override fun writeDebugMessage(message: String) { LogStore.add("sing-box native: $message") }
+    override fun writeDebugMessage(message: String) {
+        // Native diagnostics can contain remote config values; never persist the raw payload.
+        LogStore.add("sing-box native diagnostic received")
+    }
     override fun connectSSHAgent() = -1
     override fun getSystemProxyStatus(): SystemProxyStatus? = SystemProxyStatus()
 }

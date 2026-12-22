@@ -11,6 +11,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.a4vpn.app.data.ServerRepository
+import com.a4vpn.app.data.VipEntitlement
 import com.a4vpn.app.data.VipEntitlementRepository
 import com.a4vpn.app.model.Server
 import com.a4vpn.app.ui.UiMessage
@@ -30,9 +31,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.net.InetSocketAddress
 import java.net.Socket
-import java.text.SimpleDateFormat
-import java.util.Locale
-import java.util.TimeZone
+import java.net.SocketTimeoutException
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val repository = ServerRepository(app)
@@ -62,10 +61,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val catalogFetchedAt = MutableStateFlow(0L)
     val pingByServerId = MutableStateFlow<Map<String, Long?>>(emptyMap())
     val githubToken = MutableStateFlow(preferences.getString(Constants.GITHUB_API_TOKEN_PREF, "").orEmpty())
-    private val cachedVipExpiryMs = preferences.getLong("vip_expiry_ms", 0L)
-    private val cachedVipWasActive = preferences.getBoolean("vip_verified_active", false)
-    val vipActive = MutableStateFlow(cachedVipWasActive && cachedVipExpiryMs > System.currentTimeMillis())
-    val vipExpiresAt = MutableStateFlow(preferences.getString("vip_expiry_iso", null).takeIf { vipActive.value })
+    val vipExpiresAt = MutableStateFlow(VipEntitlement.cachedExpiry(preferences))
+    val vipActive = MutableStateFlow(vipExpiresAt.value != null)
     val vipChecking = MutableStateFlow(false)
     val vipMessage = MutableStateFlow(UiMessage(if (vipActive.value) "vip_active" else "vip_inactive"))
 
@@ -246,24 +243,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             runCatching { checkIn() }
                 .onSuccess { status ->
-                    vipActive.value = status.active
-                    vipExpiresAt.value = status.expiresAt
-                    val expiryMs = status.expiresAt?.let { value -> runCatching {
-                        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSX", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.parse(value)?.time
-                    }.getOrNull() } ?: 0L
-                    preferences.edit().putBoolean("vip_verified_active", status.active && expiryMs > System.currentTimeMillis())
-                        .putLong("vip_expiry_ms", expiryMs).putString("vip_expiry_iso", status.expiresAt).apply()
-                    vipMessage.value = if (status.active) UiMessage("vip_active_until", listOf(status.expiresAt.orEmpty())) else UiMessage("vip_inactive")
+                    updateVipStatus(status)
                 }
-                .onFailure {
-                    val stillCached = preferences.getBoolean("vip_verified_active", false) && preferences.getLong("vip_expiry_ms", 0L) > System.currentTimeMillis()
-                    vipActive.value = stillCached
-                    vipExpiresAt.value = if (stillCached) preferences.getString("vip_expiry_iso", null) else null
-                    vipMessage.value = if (stillCached) UiMessage("vip_active_until", listOf(vipExpiresAt.value.orEmpty())) else UiMessage("vip_check_failed")
+                .onFailure { error ->
+                    restoreCachedVip()
+                    LogStore.add("VIP status refresh failed: ${safeVipErrorCode(error)}; cached entitlement ${if (vipActive.value) "valid" else "unavailable"}")
+                    vipMessage.value = if (vipActive.value) UiMessage("vip_cached_active", listOf(vipExpiresAt.value.orEmpty()))
+                    else UiMessage("vip_check_api_error", listOf(safeVipErrorCode(error)))
                 }
             vipChecking.value = false
         }
     }
+
+    private fun updateVipStatus(status: com.a4vpn.app.data.VipStatus) {
+        VipEntitlement.save(preferences, status.active, status.expiresAt)
+        vipExpiresAt.value = VipEntitlement.cachedExpiry(preferences)
+        vipActive.value = vipExpiresAt.value != null
+        vipMessage.value = if (vipActive.value) UiMessage("vip_active_until", listOf(vipExpiresAt.value.orEmpty())) else UiMessage("vip_inactive")
+    }
+
+    private fun restoreCachedVip() {
+        vipExpiresAt.value = VipEntitlement.cachedExpiry(preferences)
+        vipActive.value = vipExpiresAt.value != null
+    }
+
+    private fun safeVipErrorCode(error: Throwable): String =
+        (error as? com.a4vpn.app.data.VipCheckException)?.errorCode ?:
+            if (error is SocketTimeoutException) "TIMEOUT" else "NETWORK_ERROR"
 
     private suspend fun checkIn() = vipRepository.check(
         selectedServerId = selected.value?.id,
@@ -331,17 +337,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 viewModelScope.launch {
                     runCatching { checkIn() }
                         .onSuccess { status ->
-                            vipActive.value = status.active
-                            vipExpiresAt.value = status.expiresAt
-                            if (!status.active) {
+                            updateVipStatus(status)
+                            if (!vipActive.value) {
                                 connecting.value = false
                                 connectionError.value = UiMessage("vip_expired")
                             } else startServer(server)
                         }
-                        .onFailure {
-                            connecting.value = false
-                            vipActive.value = false
-                            connectionError.value = UiMessage("vip_check_failed")
+                        .onFailure { error ->
+                            restoreCachedVip()
+                            LogStore.add("VIP connect verification failed: ${safeVipErrorCode(error)}; cached entitlement ${if (vipActive.value) "valid" else "unavailable"}")
+                            if (vipActive.value) startServer(server) else {
+                                connecting.value = false
+                                connectionError.value = UiMessage("vip_check_api_error", listOf(safeVipErrorCode(error)))
+                            }
                         }
                 }
             } else startServer(server)

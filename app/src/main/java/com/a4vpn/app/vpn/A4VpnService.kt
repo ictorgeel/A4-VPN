@@ -180,11 +180,12 @@ class A4VpnService : VpnService() {
         } catch (error: Throwable) {
             manager = null
             candidate?.stop()
-            LogStore.add("VPN startup failed: ${error.javaClass.simpleName}")
+            val errorKey = if (selected.isVip) "vip_server_start_failed" else "vpn_start_failed"
+            LogStore.add("${if (selected.isVip) "VIP " else ""}VPN startup failed [${error.javaClass.simpleName}]")
             if (!stopping && reportFailure) {
                 if (!hasUsableInternet()) enterWaitingForNetwork()
                 else {
-                    broadcastState(false, "vpn_start_failed")
+                    broadcastState(false, errorKey)
                 }
             }
             false
@@ -198,7 +199,7 @@ class A4VpnService : VpnService() {
         if (!hasUsableInternet()) {
             enterWaitingForNetwork()
         } else {
-            broadcastState(false, "vpn_start_failed")
+            broadcastState(false, if (activeServer?.isVip == true) "vip_server_start_failed" else "vpn_start_failed")
             LogStore.add("VPN engine stopped; no automatic reconnect was started")
         }
     }
