@@ -102,11 +102,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             ?: preferences.getString(Constants.LAST_CONNECTED_SERVER_ID, null)
             ?: preferences.getString(Constants.SELECTED_SERVER, null)
         if (persistedId != null) selected.value = servers.value.firstOrNull { it.id == persistedId }
-        if (hasPersistedReconnectIntent()) {
-            connecting.value = true
-            reconnecting.value = true
-            connectionError.value = UiMessage("waiting_for_network")
-        }
+        if (hasPersistedReconnectIntent()) requestServiceStateSync()
         refresh(force = false)
         viewModelScope.launch {
             while (true) {
@@ -211,7 +207,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val shouldRestore = hasPersistedReconnectIntent()
                     if (shouldRestore && selected.value != null && !connected.value) {
                         A4VpnService.ServerJsonHolder.server = selected.value
-                        runCatching { ContextCompat.startForegroundService(getApplication(), Intent(getApplication(), A4VpnService::class.java)) }
+                        requestServiceStateSync()
                     }
                 }
                 .onFailure {
@@ -311,6 +307,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             connectionError.value = null
             preferences.edit().putBoolean(Constants.VPN_AUTO_RECONNECT, false)
                 .putBoolean(Constants.WAS_CONNECTED_BEFORE_LOSS, false)
+                .putBoolean(Constants.WAS_CONNECTED_BEFORE_KILL, false)
                 .putBoolean(Constants.USER_REQUESTED_DISCONNECT, true)
                 .remove(Constants.NETWORK_LOST_AT_MS).remove(Constants.VPN_SESSION_STARTED_AT_MS)
                 .remove(Constants.LAST_SERVER_ID).remove(Constants.LAST_CONNECTED_SERVER_ID)
@@ -330,6 +327,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             connectedServerName.value = null
             preferences.edit().putBoolean(Constants.VPN_AUTO_RECONNECT, false)
                 .putBoolean(Constants.WAS_CONNECTED_BEFORE_LOSS, false)
+                .putBoolean(Constants.WAS_CONNECTED_BEFORE_KILL, false)
                 .putBoolean(Constants.USER_REQUESTED_DISCONNECT, true)
                 .remove(Constants.NETWORK_LOST_AT_MS).remove(Constants.VPN_SESSION_STARTED_AT_MS)
                 .remove(Constants.LAST_SERVER_ID).remove(Constants.LAST_CONNECTED_SERVER_ID)
@@ -374,6 +372,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         reconnecting.value = false
         preferences.edit().putBoolean(Constants.VPN_AUTO_RECONNECT, true)
             .putBoolean(Constants.WAS_CONNECTED_BEFORE_LOSS, true)
+            .putBoolean(Constants.WAS_CONNECTED_BEFORE_KILL, true)
             .putBoolean(Constants.USER_REQUESTED_DISCONNECT, false)
             .putString(Constants.LAST_SERVER_ID, server.id)
             .putString(Constants.LAST_CONNECTED_SERVER_ID, server.id)
@@ -395,8 +394,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun hasPersistedReconnectIntent(): Boolean =
         preferences.getBoolean(Constants.VPN_AUTO_RECONNECT, false) &&
             !preferences.getBoolean(Constants.USER_REQUESTED_DISCONNECT, false) &&
-            (preferences.getBoolean(Constants.WAS_CONNECTED_BEFORE_LOSS, false) ||
-                !preferences.contains(Constants.WAS_CONNECTED_BEFORE_LOSS))
+            (preferences.getBoolean(Constants.WAS_CONNECTED_BEFORE_KILL, false) ||
+                preferences.getBoolean(Constants.WAS_CONNECTED_BEFORE_LOSS, false) ||
+                !preferences.contains(Constants.WAS_CONNECTED_BEFORE_KILL) && !preferences.contains(Constants.WAS_CONNECTED_BEFORE_LOSS))
+
+    private fun requestServiceStateSync() {
+        runCatching {
+            ContextCompat.startForegroundService(
+                getApplication(),
+                Intent(getApplication(), A4VpnService::class.java).setAction(Constants.ACTION_REFRESH_NOTIFICATION),
+            )
+        }
+    }
 
     fun setDarkTheme(enabled: Boolean) {
         darkTheme.value = enabled

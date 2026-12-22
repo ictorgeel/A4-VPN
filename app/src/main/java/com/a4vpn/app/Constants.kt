@@ -24,6 +24,7 @@ object Constants {
     const val LAST_CONNECTED_SERVER_JSON = "last_connected_server_json"
     const val VPN_AUTO_RECONNECT = "vpn_auto_reconnect"
     const val WAS_CONNECTED_BEFORE_LOSS = "was_connected_before_loss"
+    const val WAS_CONNECTED_BEFORE_KILL = "was_connected_before_kill"
     const val USER_REQUESTED_DISCONNECT = "user_requested_disconnect"
     const val NETWORK_LOST_AT_MS = "network_lost_at_ms"
     const val VPN_LAST_NETWORK_HANDLE = "vpn_last_network_handle"
