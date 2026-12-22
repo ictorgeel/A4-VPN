@@ -16,6 +16,7 @@ import com.a4vpn.app.model.Server
 import com.a4vpn.app.ui.UiMessage
 import com.a4vpn.app.vpn.A4VpnService
 import com.a4vpn.app.vpn.LogStore
+import org.json.JSONObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -99,9 +100,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         )
         vipMessage.value = if (vipActive.value) UiMessage("vip_active_until", listOf(vipExpiresAt.value.orEmpty())) else UiMessage("vip_inactive")
         val persistedId = preferences.getString(Constants.LAST_SERVER_ID, null)
-            ?: preferences.getString(Constants.LAST_CONNECTED_SERVER_ID, null)
             ?: preferences.getString(Constants.SELECTED_SERVER, null)
-        if (persistedId != null) selected.value = servers.value.firstOrNull { it.id == persistedId }
+            ?: preferences.getString(Constants.LAST_CONNECTED_SERVER_ID, null)
+        if (persistedId != null) {
+            selected.value = servers.value.firstOrNull { it.id == persistedId } ?: restoreSavedServer(persistedId)
+        }
         if (hasPersistedReconnectIntent()) requestServiceStateSync()
         refresh(force = false)
         viewModelScope.launch {
@@ -185,25 +188,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     // would make a refreshed server with the same ID reconnect with
                     // stale host, port, UUID, or protocol fields.
                     val replacementSelection = previousSelectionId?.let { id -> servers.value.firstOrNull { it.id == id } }
-                    val selectionWasRemoved = previousSelectionId != null && replacementSelection == null
-                    if (selectionWasRemoved) {
-                        selected.value = null
-                        if (connected.value) {
-                            getApplication<Application>().startService(
-                                Intent(getApplication(), A4VpnService::class.java).setAction(Constants.ACTION_DISCONNECT),
-                            )
-                            connected.value = false
-                            connectionError.value = UiMessage("server_removed_disconnected")
-                        }
-                    } else if (replacementSelection != null) {
-                        selected.value = if (replacementSelection.isVip && !vipActive.value) {
-                            servers.value.firstOrNull { !it.isVip && it.enabled && it.connectable }
-                        } else replacementSelection
-                        if (selected.value?.id == replacementSelection.id) persistSelection(replacementSelection)
-                    } else if (previousSelectionId == null) {
+                    if (replacementSelection != null) {
+                        selected.value = replacementSelection
+                        persistSelection(replacementSelection)
+                    } else if (previousSelectionId != null) {
+                        // Keep the last known server object visible when a refresh temporarily omits it.
+                        selected.value = selected.value?.takeIf { it.id == previousSelectionId }
+                            ?: restoreSavedServer(previousSelectionId)
+                    } else {
                         selected.value = servers.value.firstOrNull { !it.isVip && it.enabled && it.connectable }
                         selected.value?.let(::persistSelection)
                     }
+                    if (connected.value) connectedServerName.value = selected.value?.name
                     val shouldRestore = hasPersistedReconnectIntent()
                     if (shouldRestore && selected.value != null && !connected.value) {
                         A4VpnService.ServerJsonHolder.server = selected.value
@@ -257,14 +253,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }.getOrNull() } ?: 0L
                     preferences.edit().putBoolean("vip_verified_active", status.active && expiryMs > System.currentTimeMillis())
                         .putLong("vip_expiry_ms", expiryMs).putString("vip_expiry_iso", status.expiresAt).apply()
-                    if (!status.active && selected.value?.isVip == true) selected.value = null
                     vipMessage.value = if (status.active) UiMessage("vip_active_until", listOf(status.expiresAt.orEmpty())) else UiMessage("vip_inactive")
                 }
                 .onFailure {
                     val stillCached = preferences.getBoolean("vip_verified_active", false) && preferences.getLong("vip_expiry_ms", 0L) > System.currentTimeMillis()
                     vipActive.value = stillCached
                     vipExpiresAt.value = if (stillCached) preferences.getString("vip_expiry_iso", null) else null
-                    if (!stillCached && selected.value?.isVip == true) selected.value = null
                     vipMessage.value = if (stillCached) UiMessage("vip_active_until", listOf(vipExpiresAt.value.orEmpty())) else UiMessage("vip_check_failed")
                 }
             vipChecking.value = false
@@ -280,11 +274,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     )
 
     fun selectServer(server: Server) {
-        if (connecting.value || connected.value || preferences.getBoolean(Constants.VPN_AUTO_RECONNECT, false)) {
-            connectionError.value = UiMessage(
-                if (preferences.getBoolean(Constants.VPN_AUTO_RECONNECT, false) && !connected.value) "recovery_in_progress"
-                else "disconnect_before_switching",
-            )
+        if (connecting.value || connected.value) {
+            connectionError.value = UiMessage("disconnect_before_switching")
             return
         }
         if (server.isVip && !vipActive.value) {
@@ -309,9 +300,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 .putBoolean(Constants.WAS_CONNECTED_BEFORE_LOSS, false)
                 .putBoolean(Constants.WAS_CONNECTED_BEFORE_KILL, false)
                 .putBoolean(Constants.USER_REQUESTED_DISCONNECT, true)
-                .remove(Constants.NETWORK_LOST_AT_MS).remove(Constants.VPN_SESSION_STARTED_AT_MS)
-                .remove(Constants.LAST_SERVER_ID).remove(Constants.LAST_CONNECTED_SERVER_ID)
-                .remove(Constants.LAST_CONNECTED_SERVER_JSON).apply()
+                .remove(Constants.NETWORK_LOST_AT_MS).remove(Constants.VPN_SESSION_STARTED_AT_MS).apply()
             getApplication<Application>().startService(
                 Intent(getApplication(), A4VpnService::class.java).setAction(Constants.ACTION_DISCONNECT),
             )
@@ -329,9 +318,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 .putBoolean(Constants.WAS_CONNECTED_BEFORE_LOSS, false)
                 .putBoolean(Constants.WAS_CONNECTED_BEFORE_KILL, false)
                 .putBoolean(Constants.USER_REQUESTED_DISCONNECT, true)
-                .remove(Constants.NETWORK_LOST_AT_MS).remove(Constants.VPN_SESSION_STARTED_AT_MS)
-                .remove(Constants.LAST_SERVER_ID).remove(Constants.LAST_CONNECTED_SERVER_ID)
-                .remove(Constants.LAST_CONNECTED_SERVER_JSON).apply()
+                .remove(Constants.NETWORK_LOST_AT_MS).remove(Constants.VPN_SESSION_STARTED_AT_MS).apply()
             getApplication<Application>().startService(
                 Intent(getApplication(), A4VpnService::class.java).setAction(Constants.ACTION_DISCONNECT),
             )
@@ -348,7 +335,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             vipExpiresAt.value = status.expiresAt
                             if (!status.active) {
                                 connecting.value = false
-                                if (selected.value?.isVip == true) selected.value = null
                                 connectionError.value = UiMessage("vip_expired")
                             } else startServer(server)
                         }
@@ -388,8 +374,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun prepare(): Intent? = VpnService.prepare(getApplication())
 
     private fun persistSelection(server: Server) {
-        preferences.edit().putString(Constants.SELECTED_SERVER, server.id).apply()
+        val saved = JSONObject()
+            .put("id", server.id).put("name", server.name).put("category", server.category)
+            .put("plan", server.plan).put("protocol", server.protocol)
+            .put("outbound", server.outbound).put("enabled", server.enabled)
+            .put("country_code", server.countryCode).put("flag", server.flag).put("flag_url", server.flagUrl)
+        preferences.edit()
+            .putString(Constants.LAST_SERVER_ID, server.id)
+            .putString(Constants.SELECTED_SERVER, server.id)
+            .putString(Constants.LAST_CONNECTED_SERVER_JSON, saved.toString())
+            .apply()
     }
+
+    private fun restoreSavedServer(expectedId: String): Server? = runCatching {
+        val raw = preferences.getString(Constants.LAST_CONNECTED_SERVER_JSON, null) ?: return null
+        Server.fromJson(JSONObject(raw)).takeIf { it.id == expectedId }
+    }.getOrNull()
 
     private fun hasPersistedReconnectIntent(): Boolean =
         preferences.getBoolean(Constants.VPN_AUTO_RECONNECT, false) &&
