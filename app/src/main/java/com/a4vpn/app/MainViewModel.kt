@@ -42,6 +42,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val selected = MutableStateFlow<Server?>(null)
     val connected = MutableStateFlow(false)
     val connecting = MutableStateFlow(false)
+    val reconnecting = MutableStateFlow(false)
     val connectedServerName = MutableStateFlow<String?>(null)
     val connectionError = MutableStateFlow<UiMessage?>(null)
     val darkTheme = MutableStateFlow(preferences.getBoolean(Constants.DARK_THEME, false))
@@ -73,7 +74,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == Constants.ACTION_VPN_STATE) {
                 connected.value = intent.getBooleanExtra(Constants.EXTRA_VPN_CONNECTED, false)
-                connecting.value = false
+                reconnecting.value = intent.getBooleanExtra(Constants.EXTRA_VPN_RECONNECTING, false)
+                connecting.value = reconnecting.value
                 connectedServerName.value = if (connected.value) selected.value?.name else null
                 val errorKey = intent.getStringExtra(Constants.EXTRA_VPN_ERROR).orEmpty()
                 connectionError.value = errorKey.takeIf { it.isNotBlank() }?.let { UiMessage(it) }
@@ -94,6 +96,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         vipMessage.value = if (vipActive.value) UiMessage("vip_active_until", listOf(vipExpiresAt.value.orEmpty())) else UiMessage("vip_inactive")
+        val persistedId = preferences.getString(Constants.LAST_CONNECTED_SERVER_ID, null)
+            ?: preferences.getString(Constants.SELECTED_SERVER, null)
+        if (persistedId != null) selected.value = servers.value.firstOrNull { it.id == persistedId }
+        if (preferences.getBoolean(Constants.VPN_AUTO_RECONNECT, false)) {
+            connecting.value = true
+            reconnecting.value = true
+            connectionError.value = UiMessage("waiting_for_network")
+        }
         refresh(force = false)
         viewModelScope.launch {
             while (true) {
@@ -156,6 +166,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             runCatching { repository.load(force) }
                 .onSuccess { catalog ->
                     val previousSelectionId = selected.value?.id
+                        ?: preferences.getString(Constants.LAST_CONNECTED_SERVER_ID, null)
+                        ?: preferences.getString(Constants.SELECTED_SERVER, null)
                     servers.value = catalog.servers
                     catalogSource.value = catalog.source
                     catalogFetchedAt.value = catalog.fetchedAt
@@ -184,8 +196,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         selected.value = if (replacementSelection.isVip && !vipActive.value) {
                             servers.value.firstOrNull { !it.isVip && it.enabled && it.connectable }
                         } else replacementSelection
+                        if (selected.value?.id == replacementSelection.id) persistSelection(replacementSelection)
                     } else if (previousSelectionId == null) {
                         selected.value = servers.value.firstOrNull { !it.isVip && it.enabled && it.connectable }
+                        selected.value?.let(::persistSelection)
+                    }
+                    val shouldRestore = preferences.getBoolean(Constants.VPN_AUTO_RECONNECT, false)
+                    if (shouldRestore && selected.value != null && !connected.value) {
+                        A4VpnService.ServerJsonHolder.server = selected.value
+                        runCatching { ContextCompat.startForegroundService(getApplication(), Intent(getApplication(), A4VpnService::class.java)) }
                     }
                 }
                 .onFailure {
@@ -271,17 +290,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         selected.value = server
+        persistSelection(server)
         connectionError.value = null
     }
 
     fun toggle() {
+        if (reconnecting.value && !connected.value) {
+            connecting.value = false
+            reconnecting.value = false
+            connectionError.value = null
+            preferences.edit().putBoolean(Constants.VPN_AUTO_RECONNECT, false)
+                .remove(Constants.LAST_CONNECTED_SERVER_ID).remove(Constants.LAST_CONNECTED_SERVER_JSON).apply()
+            getApplication<Application>().startService(
+                Intent(getApplication(), A4VpnService::class.java).setAction(Constants.ACTION_DISCONNECT),
+            )
+            return
+        }
         val server = selected.value ?: run {
             connectionError.value = UiMessage("no_server_selected")
             return
         }
         if (connected.value) {
             connecting.value = false
+            reconnecting.value = false
             connectedServerName.value = null
+            preferences.edit().putBoolean(Constants.VPN_AUTO_RECONNECT, false)
+                .remove(Constants.LAST_CONNECTED_SERVER_ID).remove(Constants.LAST_CONNECTED_SERVER_JSON).apply()
             getApplication<Application>().startService(
                 Intent(getApplication(), A4VpnService::class.java).setAction(Constants.ACTION_DISCONNECT),
             )
@@ -319,6 +353,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         connecting.value = true
+        reconnecting.value = false
+        preferences.edit().putBoolean(Constants.VPN_AUTO_RECONNECT, true).putString(Constants.LAST_CONNECTED_SERVER_ID, server.id).putString(Constants.SELECTED_SERVER, server.id).apply()
         A4VpnService.ServerJsonHolder.server = server
         runCatching { ContextCompat.startForegroundService(getApplication(), Intent(getApplication(), A4VpnService::class.java)) }
             .onFailure {
@@ -328,6 +364,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun prepare(): Intent? = VpnService.prepare(getApplication())
+
+    private fun persistSelection(server: Server) {
+        preferences.edit().putString(Constants.SELECTED_SERVER, server.id).apply()
+    }
 
     fun setDarkTheme(enabled: Boolean) {
         darkTheme.value = enabled

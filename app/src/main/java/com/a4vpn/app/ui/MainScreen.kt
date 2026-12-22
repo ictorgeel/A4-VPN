@@ -52,6 +52,7 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
     val t: (String) -> String = { AppStrings.text(it, language) }
     val connected by vm.connected.collectAsState()
     val connecting by vm.connecting.collectAsState()
+    val reconnecting by vm.reconnecting.collectAsState()
     val connectedServerName by vm.connectedServerName.collectAsState()
     val selectedServer by vm.selected.collectAsState()
     val connectionError by vm.connectionError.collectAsState()
@@ -63,12 +64,13 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
     val pingByServerId by vm.pingByServerId.collectAsState()
     val status = when {
         connected -> t("connected")
+        reconnecting -> t("reconnecting")
         connecting -> t("connecting")
         else -> t("disconnected")
     }
     val statusColor = when {
         connected -> Color(0xFF168A61)
-        connecting -> MaterialTheme.colorScheme.tertiary
+        connecting || reconnecting -> MaterialTheme.colorScheme.tertiary
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
@@ -104,7 +106,7 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
             }
             Button(
                 onClick = onConnect,
-                enabled = !connecting,
+                enabled = !connecting || reconnecting,
                 modifier = Modifier.size(126.dp),
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(containerColor = ConnectionPurple),
@@ -115,6 +117,7 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
                     else Icon(if (connected) Icons.Default.Lock else Icons.Default.LockOpen, contentDescription = null, modifier = Modifier.size(36.dp), tint = Color.White)
                     Text(
                         when {
+                            reconnecting -> t("reconnecting")
                             connecting -> t("wait")
                             connected -> t("disconnect")
                             else -> t("connect")
@@ -144,6 +147,7 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
                     Text(if (connected) duration else "00:00:00", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 }
                 if (connected) Icon(Icons.Default.CheckCircle, contentDescription = t("connected"), tint = Color(0xFF20A66A), modifier = Modifier.size(30.dp))
+                else if (reconnecting) Text(t("waiting_for_network"), color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.bodySmall)
                 else if (!connecting) Icon(Icons.Default.CloudOff, contentDescription = t("disconnected"), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(28.dp))
                 else CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
             }

@@ -18,6 +18,9 @@ object Constants {
     const val SERVER_CACHE = "server_cache"
     const val SERVER_CACHE_FETCHED_AT = "server_cache_fetched_at"
     const val SELECTED_SERVER = "selected_server"
+    const val LAST_CONNECTED_SERVER_ID = "last_connected_server_id"
+    const val LAST_CONNECTED_SERVER_JSON = "last_connected_server_json"
+    const val VPN_AUTO_RECONNECT = "vpn_auto_reconnect"
     const val LOGS = "a4_logs"
     const val NOTIFICATION_CHANNEL = "a4_vpn"
     const val ACTION_DISCONNECT = "com.a4vpn.app.ACTION_DISCONNECT"
@@ -25,6 +28,7 @@ object Constants {
     const val ACTION_VPN_STATE = "com.a4vpn.app.ACTION_VPN_STATE"
     const val EXTRA_VPN_CONNECTED = "connected"
     const val EXTRA_VPN_ERROR = "error"
+    const val EXTRA_VPN_RECONNECTING = "reconnecting"
     // Leave headroom for mobile transport and WebSocket/TLS encapsulation.
     const val DEFAULT_MTU = 1400
     /** Mobile-network fallback: omit IPv6 TUN routes and request IPv4-only DNS answers. */
