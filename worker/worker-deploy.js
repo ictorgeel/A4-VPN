@@ -280,7 +280,7 @@ async function vipStatus(url, env) {
     remaining_seconds: remainingSeconds, remaining_days: remainingDays, remaining_time: remainingTime,
   } : {
     device_id: deviceId, plan_name: null, expires_at: null, active: false, expired: false,
-    status: "not_found", remaining_seconds: 0, remaining_days: 0, remaining_time,
+    status: "not_found", remaining_seconds: 0, remaining_days: 0, remaining_time: remainingTime,
   });
 }
 
