@@ -14,6 +14,7 @@ import java.net.URL
 
 class ConflictException : IOException("GitHub file changed remotely (409 conflict)")
 data class RemoteConfig(val text: String, val sha: String)
+data class WorkerApiSettings(val baseUrl: String, val adminSecret: String)
 
 class CredentialStore(context: Context) {
     private val prefs = EncryptedSharedPreferences.create(
@@ -23,6 +24,14 @@ class CredentialStore(context: Context) {
         EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
         EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
     )
+    fun readWorkerApiSettings() = WorkerApiSettings(
+        prefs.getString("worker_api_base_url", "https://a4-vip-api.thant786178.workers.dev") ?: "https://a4-vip-api.thant786178.workers.dev",
+        prefs.getString("worker_admin_secret", "") ?: ""
+    )
+    fun saveWorkerApiSettings(settings: WorkerApiSettings) {
+        prefs.edit().putString("worker_api_base_url", settings.baseUrl.trim().trimEnd('/'))
+            .putString("worker_admin_secret", settings.adminSecret).apply()
+    }
     fun readSettings() = RepoSettings(
         prefs.getString("owner", "ictorgeel") ?: "ictorgeel",
         prefs.getString("repo", "A4-VPN") ?: "A4-VPN",

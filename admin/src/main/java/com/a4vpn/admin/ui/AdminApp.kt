@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -66,12 +67,16 @@ import com.a4vpn.admin.model.ServerDraft
 fun AdminApp(vm: AdminViewModel) {
     val state by vm.state.collectAsState()
     var tab by remember { mutableStateOf(if (state.token.isBlank()) 0 else 1) }
+    val titles = listOf("Settings", "Configs", "Device ID Access", "Resellers", "Audit Logs")
     Scaffold(
-        topBar = { TopAppBar(title = { Text(if (tab == 0) "A4 Admin · GitHub Auth" else "A4 Admin · Configs") }) },
+        topBar = { TopAppBar(title = { Text("A4 Admin · ${titles[tab]}") }) },
         bottomBar = {
             NavigationBar {
                 NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Default.Settings, null) }, label = { Text("Settings") })
                 NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.Default.Lock, null) }, label = { Text("Configs") })
+                NavigationBarItem(selected = tab == 2, onClick = { tab = 2 }, icon = { Icon(Icons.Default.Visibility, null) }, label = { Text("Devices") })
+                NavigationBarItem(selected = tab == 3, onClick = { tab = 3 }, icon = { Icon(Icons.Default.Add, null) }, label = { Text("Resellers") })
+                NavigationBarItem(selected = tab == 4, onClick = { tab = 4 }, icon = { Icon(Icons.Default.Refresh, null) }, label = { Text("Logs") })
             }
         },
     ) { padding ->
@@ -79,19 +84,28 @@ fun AdminApp(vm: AdminViewModel) {
             if (state.busy) CircularProgressIndicator(Modifier.padding(12.dp))
             state.error?.let { Text("Error: $it", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) }
             state.message?.let { Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) }
-            if (tab == 0) SettingsScreen(vm, state.settings, state.token) else ServersScreen(vm, state)
+            when (tab) {
+                0 -> SettingsScreen(vm, state.settings, state.token, state.workerBaseUrl, state.adminSecret)
+                1 -> ServersScreen(vm, state)
+                2 -> DeviceAccessScreen(vm, state)
+                3 -> ResellersScreen(vm, state)
+                else -> AuditLogsScreen(vm, state)
+            }
         }
     }
 }
 
 @Composable
-private fun SettingsScreen(vm: AdminViewModel, settings: RepoSettings, savedToken: String) {
+private fun SettingsScreen(vm: AdminViewModel, settings: RepoSettings, savedToken: String, savedWorkerBase: String, savedAdminSecret: String) {
     var owner by remember(settings.owner) { mutableStateOf(settings.owner) }
     var repo by remember(settings.repo) { mutableStateOf(settings.repo) }
     var branch by remember(settings.branch) { mutableStateOf(settings.branch) }
     var path by remember(settings.path) { mutableStateOf(settings.path) }
     var token by remember(savedToken) { mutableStateOf(savedToken) }
     var showToken by remember { mutableStateOf(false) }
+    var workerBase by remember(savedWorkerBase) { mutableStateOf(savedWorkerBase) }
+    var adminSecret by remember(savedAdminSecret) { mutableStateOf(savedAdminSecret) }
+    var showAdminSecret by remember { mutableStateOf(false) }
     val current = RepoSettings(owner, repo, branch, path)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("GitHub Contents API", style = MaterialTheme.typography.titleLarge)
@@ -106,6 +120,14 @@ private fun SettingsScreen(vm: AdminViewModel, settings: RepoSettings, savedToke
             OutlinedButton(onClick = { vm.updateSettings(current, token); vm.saveCredentials() }) { Icon(Icons.Default.Save, null); Spacer(Modifier.padding(3.dp)); Text("Save Settings") }
         }
         Text("Required token permissions: Contents read/write for this repository.", style = MaterialTheme.typography.bodySmall)
+        Text("VIP Worker API", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 12.dp))
+        Text("Admin Secret is stored locally in Android EncryptedSharedPreferences and is sent only in the X-Admin-Secret request header.", style = MaterialTheme.typography.bodySmall)
+        Field("VIP API base URL", workerBase) { workerBase = it }
+        OutlinedTextField(adminSecret, { adminSecret = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Admin Secret") }, singleLine = true, visualTransformation = if (showAdminSecret) VisualTransformation.None else PasswordVisualTransformation(), trailingIcon = { IconButton({ showAdminSecret = !showAdminSecret }) { Icon(if (showAdminSecret) Icons.Default.VisibilityOff else Icons.Default.Visibility, null) } })
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { vm.updateWorkerBaseUrl(workerBase); vm.updateAdminSecret(adminSecret); vm.saveWorkerSettings() }) { Icon(Icons.Default.Save, null); Spacer(Modifier.padding(3.dp)); Text("Save API Settings") }
+            OutlinedButton(onClick = { vm.updateWorkerBaseUrl(workerBase); vm.updateAdminSecret(adminSecret); vm.testWorkerConnection() }) { Text("Test Worker API") }
+        }
     }
 }
 
@@ -173,6 +195,136 @@ private fun ServersScreen(vm: AdminViewModel, state: AdminUiState) {
                     Button(onClick = vm::pushJson, enabled = state.sha != null && state.jsonText.isNotBlank() && !state.busy, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Upload, null); Text("Save") }
                 }
                 if (state.document == null) Text("Load a4_config.json from Settings before applying or saving.", modifier = Modifier.padding(8.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeviceAccessScreen(vm: AdminViewModel, state: AdminUiState) {
+    var deviceId by remember(state.selectedDeviceId) { mutableStateOf(state.selectedDeviceId) }
+    var durationValue by remember { mutableStateOf("30") }
+    var durationUnit by remember { mutableStateOf("days") }
+    var expiresAt by remember { mutableStateOf("") }
+    var confirmRevoke by remember { mutableStateOf(false) }
+    val visibleDevices = state.devices.filter { deviceId.isBlank() || it.deviceId.contains(deviceId.trim(), ignoreCase = true) }
+
+    if (confirmRevoke) {
+        AlertDialog(
+            onDismissRequest = { confirmRevoke = false },
+            title = { Text("Revoke VIP access?") },
+            text = { Text("This will revoke VIP access for device $deviceId immediately.") },
+            confirmButton = { TextButton(onClick = { confirmRevoke = false; vm.changeVip("revoke", deviceId, "", "days") }) { Text("Revoke") } },
+            dismissButton = { TextButton(onClick = { confirmRevoke = false }) { Text("Cancel") } },
+        )
+    }
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Device ID Access", style = MaterialTheme.typography.titleLarge)
+        Text("Load devices from the Worker or look up any device ID. Admin changes use authenticated Worker routes.", style = MaterialTheme.typography.bodySmall)
+        OutlinedTextField(deviceId, { deviceId = it; vm.setSelectedDeviceId(it) }, modifier = Modifier.fillMaxWidth(), label = { Text("Device ID / filter") }, singleLine = true)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = vm::loadDevices, enabled = !state.busy, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Refresh, null); Text("Load devices") }
+            Button(onClick = { vm.lookupDevice(deviceId) }, enabled = !state.busy && deviceId.isNotBlank(), modifier = Modifier.weight(1f)) { Text("Lookup ID") }
+        }
+        state.lookupStatus?.let { status ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    Text("${status.deviceId} · ${status.status.uppercase()}", style = MaterialTheme.typography.titleSmall)
+                    Text("Expires: ${status.expiresAt.ifBlank { "—" }}")
+                    Text("Remaining: ${status.remainingDays} days (${status.remainingSeconds} seconds)", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        Text("VIP entitlement", style = MaterialTheme.typography.titleMedium)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("days", "months", "years", "custom").forEach { unit ->
+                FilterChip(selected = durationUnit == unit, onClick = { durationUnit = unit }, label = { Text(unit.replaceFirstChar { it.uppercase() }) })
+            }
+        }
+        if (durationUnit == "custom") {
+            OutlinedTextField(expiresAt, { expiresAt = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Custom expires_at (ISO-8601)") }, placeholder = { Text("2027-01-22T14:49:33Z") }, singleLine = true)
+        } else {
+            OutlinedTextField(durationValue, { durationValue = it.filter(Char::isDigit) }, modifier = Modifier.fillMaxWidth(), label = { Text("Duration ${durationUnit}") }, singleLine = true)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Button(enabled = !state.busy, onClick = { vm.changeVip("grant", deviceId, durationValue, durationUnit, if (durationUnit == "custom") expiresAt else "") }, modifier = Modifier.weight(1f)) { Text("Grant") }
+            OutlinedButton(enabled = !state.busy, onClick = { vm.changeVip("extend", deviceId, durationValue, durationUnit, if (durationUnit == "custom") expiresAt else "") }, modifier = Modifier.weight(1f)) { Text("Extend") }
+            OutlinedButton(enabled = !state.busy && deviceId.isNotBlank(), onClick = { confirmRevoke = true }, modifier = Modifier.weight(1f)) { Text("Revoke") }
+        }
+        Text("Devices (${visibleDevices.size})", style = MaterialTheme.typography.titleMedium)
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            itemsIndexed(visibleDevices) { _, device ->
+                Card(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(device.deviceId, style = MaterialTheme.typography.titleSmall)
+                            Text("${device.planName} · ${if (device.active) "ACTIVE" else "EXPIRED"}", style = MaterialTheme.typography.bodySmall)
+                            Text("Expires: ${device.expiresAt.ifBlank { "—" }}", style = MaterialTheme.typography.bodySmall)
+                        }
+                        TextButton(onClick = { deviceId = device.deviceId; vm.setSelectedDeviceId(device.deviceId) }) { Text("Select") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResellersScreen(vm: AdminViewModel, state: AdminUiState) {
+    var name by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Resellers", style = MaterialTheme.typography.titleLarge)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(name, { name = it }, modifier = Modifier.weight(1f), label = { Text("New reseller name") }, singleLine = true)
+            Button(onClick = { vm.createReseller(name); name = "" }, enabled = !state.busy && name.isNotBlank()) { Icon(Icons.Default.Add, null); Text("Create") }
+        }
+        state.createdResellerToken?.let { token ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Reseller created — copy this token now", style = MaterialTheme.typography.titleSmall)
+                    Text(token, style = MaterialTheme.typography.bodyMedium)
+                    Text("This token is shown only in this session. Treat it as a credential.", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = vm::clearCreatedResellerToken) { Text("Dismiss") }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Resellers (${state.resellers.size})", style = MaterialTheme.typography.titleMedium)
+            OutlinedButton(onClick = vm::loadResellers, enabled = !state.busy) { Icon(Icons.Default.Refresh, null); Text("Refresh") }
+        }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            itemsIndexed(state.resellers) { _, reseller ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(reseller.name.ifBlank { "Reseller ${reseller.id}" }, style = MaterialTheme.typography.titleMedium)
+                        Text("ID ${reseller.id} · ${if (reseller.isActive) "ACTIVE" else "INACTIVE"}", style = MaterialTheme.typography.bodySmall)
+                        Text("Created: ${reseller.createdAt.ifBlank { "—" }}", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AuditLogsScreen(vm: AdminViewModel, state: AdminUiState) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Audit / Reseller Logs", style = MaterialTheme.typography.titleLarge)
+            OutlinedButton(onClick = vm::loadAuditLogs, enabled = !state.busy) { Icon(Icons.Default.Refresh, null); Text("Refresh") }
+        }
+        Text("${state.auditLogs.size} entries from the Worker", style = MaterialTheme.typography.bodySmall)
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            itemsIndexed(state.auditLogs) { _, log ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("${log.action.uppercase()} · ${log.deviceId.ifBlank { "—" }}", style = MaterialTheme.typography.titleSmall)
+                        Text("Reseller: ${log.resellerName.ifBlank { log.resellerId.ifBlank { "Admin" } }} · Duration: ${log.duration}", style = MaterialTheme.typography.bodySmall)
+                        Text("Expiry: ${log.expiresAt.ifBlank { "—" }}", style = MaterialTheme.typography.bodySmall)
+                        Text("Created: ${log.createdAt.ifBlank { "—" }}", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
             }
         }
     }
