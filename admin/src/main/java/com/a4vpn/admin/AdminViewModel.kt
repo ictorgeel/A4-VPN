@@ -32,9 +32,11 @@ data class AdminUiState(
     val vipStatus: String? = null,
     val vipExpiresAt: String? = null,
     val vipBusy: Boolean = false,
+    val vipApiError: String? = null,
     val devices: List<AdminDevice> = emptyList(),
     val deviceSummary: AdminDeviceSummary? = null,
     val devicesBusy: Boolean = false,
+    val devicesError: String? = null,
     val newServerTier: String = "Free",
     val servers: List<ServerDraft> = emptyList(),
     val document: ConfigDocument? = null,
@@ -79,7 +81,7 @@ class AdminViewModel(app: Application) : AndroidViewModel(app) {
     fun saveCredentials() { store.save(_state.value.settings, _state.value.token); _state.value = _state.value.copy(message = "Settings saved securely") }
     fun updateVipApi(baseUrl: String, key: String) { _state.value = _state.value.copy(vipApiBaseUrl = baseUrl, vipAdminKey = key) }
     fun saveVipApiCredentials() { val s = _state.value; val baseUrl = s.vipApiBaseUrl.trim().trimEnd('/'); val key = s.vipAdminKey.trim(); store.saveVipApi(baseUrl, key); _state.value = s.copy(vipApiBaseUrl = baseUrl, vipAdminKey = key, message = "VIP API settings saved securely", error = null) }
-    fun updateVipDeviceId(value: String) { _state.value = _state.value.copy(vipDeviceId = value, vipStatus = null, vipExpiresAt = null, error = null) }
+    fun updateVipDeviceId(value: String) { _state.value = _state.value.copy(vipDeviceId = value, vipStatus = null, vipExpiresAt = null, vipApiError = null, error = null) }
     fun updateVipDuration(months: Int? = null, days: Int? = null, hours: Int? = null) { val s = _state.value; _state.value = s.copy(vipMonths = months?.coerceIn(0, 12) ?: s.vipMonths, vipDays = days?.coerceIn(0, 30) ?: s.vipDays, vipHours = hours?.coerceIn(0, 720) ?: s.vipHours) }
     fun lookupVip() = performVipRequest { s -> vipApi.lookup(s.vipApiBaseUrl, s.vipAdminKey, s.vipDeviceId.trim()) }
     fun grantVip() = performVipRequest { s ->
@@ -91,10 +93,10 @@ class AdminViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshDevices() {
         val s = _state.value
         viewModelScope.launch {
-            _state.value = _state.value.copy(devicesBusy = true, error = null)
+            _state.value = _state.value.copy(devicesBusy = true, devicesError = null)
             runCatching { vipApi.devices(s.vipApiBaseUrl, s.vipAdminKey) }.onSuccess { result ->
-                _state.value = _state.value.copy(devices = result.devices, deviceSummary = result.summary, devicesBusy = false, error = null)
-            }.onFailure { e -> _state.value = _state.value.copy(devicesBusy = false, error = e.message ?: "Could not load users") }
+                _state.value = _state.value.copy(devices = result.devices, deviceSummary = result.summary, devicesBusy = false, devicesError = null)
+            }.onFailure { e -> _state.value = _state.value.copy(devicesBusy = false, devicesError = e.message ?: "Could not load users") }
         }
     }
 
@@ -105,11 +107,11 @@ class AdminViewModel(app: Application) : AndroidViewModel(app) {
         val before = _state.value
         if (deviceId.trim().length < 8) { _state.value = before.copy(error = "Device ID is invalid"); return }
         viewModelScope.launch {
-            _state.value = before.copy(vipBusy = true, vipDeviceId = deviceId, error = null, message = null)
+            _state.value = before.copy(vipBusy = true, vipDeviceId = deviceId, vipApiError = null, error = null, message = null)
             runCatching { action(before) }.onSuccess { result ->
-                _state.value = _state.value.copy(vipBusy = false, vipStatus = result.status, vipExpiresAt = result.expiresAt, message = "VIP ${result.status}${result.expiresAt?.let { " · expires $it" }.orEmpty()}", error = null)
+                _state.value = _state.value.copy(vipBusy = false, vipStatus = result.status, vipExpiresAt = result.expiresAt, vipApiError = null, message = "VIP ${result.status}${result.expiresAt?.let { " · expires $it" }.orEmpty()}", error = null)
                 refreshDevices()
-            }.onFailure { error -> _state.value = _state.value.copy(vipBusy = false, error = error.message ?: "VIP API request failed") }
+            }.onFailure { error -> _state.value = _state.value.copy(vipBusy = false, vipApiError = error.message ?: "VIP API request failed") }
         }
     }
 
@@ -117,10 +119,10 @@ class AdminViewModel(app: Application) : AndroidViewModel(app) {
         val before = _state.value
         if (before.vipDeviceId.trim().length < 8) { _state.value = before.copy(error = "Enter a valid Device ID (at least 8 characters)"); return }
         viewModelScope.launch {
-            _state.value = before.copy(vipBusy = true, error = null, message = null)
+            _state.value = before.copy(vipBusy = true, vipApiError = null, error = null, message = null)
             runCatching { action(before) }.onSuccess { result ->
-                _state.value = _state.value.copy(vipBusy = false, vipStatus = result.status, vipExpiresAt = result.expiresAt, message = "VIP ${result.status}${result.expiresAt?.let { " · expires $it" }.orEmpty()}", error = null)
-            }.onFailure { error -> _state.value = _state.value.copy(vipBusy = false, error = error.message ?: "VIP API request failed") }
+                _state.value = _state.value.copy(vipBusy = false, vipStatus = result.status, vipExpiresAt = result.expiresAt, vipApiError = null, message = "VIP ${result.status}${result.expiresAt?.let { " · expires $it" }.orEmpty()}", error = null)
+            }.onFailure { error -> _state.value = _state.value.copy(vipBusy = false, vipApiError = error.message ?: "VIP API request failed") }
         }
     }
     fun testConnection() {

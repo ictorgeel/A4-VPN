@@ -12,6 +12,9 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
+private const val DEFAULT_VIP_API_BASE_URL = "https://api.thant786178.workers.dev"
+private const val LEGACY_VIP_API_BASE_URL = "https://a4vipapi-377pa6j6.manus.space"
+
 class ConflictException : IOException("GitHub file changed remotely (409 conflict)")
 data class RemoteConfig(val text: String, val sha: String)
 
@@ -30,7 +33,14 @@ class CredentialStore(context: Context) {
         prefs.getString("path", "a4_config.json") ?: "a4_config.json"
     )
     fun readToken() = prefs.getString("token", "") ?: ""
-    fun readVipApiBaseUrl() = prefs.getString("vip_api_base_url", "https://a4vipapi-377pa6j6.manus.space") ?: "https://a4vipapi-377pa6j6.manus.space"
+    fun readVipApiBaseUrl(): String {
+        val saved = prefs.getString("vip_api_base_url", null)?.trim()?.trimEnd('/')
+        return if (saved.isNullOrBlank() || saved.equals(LEGACY_VIP_API_BASE_URL, ignoreCase = true)) {
+            DEFAULT_VIP_API_BASE_URL
+        } else {
+            saved
+        }
+    }
     fun readVipAdminKey() = prefs.getString("vip_admin_key", "")?.trim().orEmpty()
     fun readLocale() = prefs.getString("admin_locale", "en")?.takeIf { it == "my" } ?: "en"
     fun saveLocale(locale: String) { prefs.edit().putString("admin_locale", if (locale == "my") "my" else "en").apply() }

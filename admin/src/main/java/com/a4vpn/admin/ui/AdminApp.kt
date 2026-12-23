@@ -105,19 +105,16 @@ private fun UsersScreen(vm: AdminViewModel, state: AdminUiState) {
     var query by remember { mutableStateOf("") }
     val summary = state.deviceSummary
     val filtered = state.devices.filter { device ->
-        val text = "${device.brand} ${device.model} ${device.deviceId} ${device.accessTier} ${device.selectedServerName} ${device.connectedServerName}"
+        val text = "${device.deviceId} ${device.planName} ${device.activatedBy} ${device.expiresAt}"
         text.contains(query.trim(), ignoreCase = true)
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Card(Modifier.weight(1f)) { Column(Modifier.padding(10.dp)) { Text("Total users", style = MaterialTheme.typography.labelMedium); Text("${summary?.totalUsers ?: "—"}", style = MaterialTheme.typography.titleLarge) } }
-            Card(Modifier.weight(1f)) { Column(Modifier.padding(10.dp)) { Text("Active today", style = MaterialTheme.typography.labelMedium); Text("${summary?.activeToday ?: "—"}", style = MaterialTheme.typography.titleLarge) } }
-            Card(Modifier.weight(1f)) { Column(Modifier.padding(10.dp)) { Text("VIP", style = MaterialTheme.typography.labelMedium); Text("${summary?.vipCount ?: "—"}", style = MaterialTheme.typography.titleLarge) } }
-        }
+        Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(10.dp)) { Text("VIP devices", style = MaterialTheme.typography.labelMedium); Text("${summary?.vipDevices ?: "—"}", style = MaterialTheme.typography.titleLarge) } }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(query, { query = it }, modifier = Modifier.weight(1f), label = { Text("Search devices") }, singleLine = true)
             OutlinedButton(onClick = vm::refreshDevices, enabled = !state.devicesBusy && !state.vipBusy) { Icon(Icons.Default.Refresh, null); Text("Refresh") }
         }
+        state.devicesError?.let { Text("Error: $it", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 4.dp)) }
         if (state.devicesBusy && state.devices.isEmpty()) CircularProgressIndicator(Modifier.padding(12.dp))
         if (state.devices.isEmpty() && !state.devicesBusy) Text("No devices loaded yet. Check the VIP API URL and Admin key in Settings, then refresh.", modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
@@ -126,20 +123,13 @@ private fun UsersScreen(vm: AdminViewModel, state: AdminUiState) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(listOf(device.brand, device.model).filter(String::isNotBlank).joinToString(" ").ifBlank { "Device details unavailable" }, style = MaterialTheme.typography.titleMedium)
-                                Text("Device ID: ${device.deviceId}", style = MaterialTheme.typography.bodySmall)
+                                Text(device.deviceId.ifBlank { "Device ID unavailable" }, style = MaterialTheme.typography.titleMedium)
+                                Text("Activated by: ${device.activatedBy.ifBlank { "—" }}", style = MaterialTheme.typography.bodySmall)
                             }
-                            AssistChip(onClick = {}, label = { Text(if (device.accessTier.equals("VIP", true)) "VIP" else "Free") })
+                            AssistChip(onClick = {}, label = { Text(device.planName) })
                         }
-                        Text("Last seen: ${device.lastActiveAt.ifBlank { "—" }}", style = MaterialTheme.typography.bodySmall)
-                        val server = if (device.connected) device.connectedServerName.ifBlank { device.selectedServerName } else ""
-                        Text("${if (device.connected) "Connected" else "Not connected"}${server.takeIf(String::isNotBlank)?.let { " · $it" }.orEmpty()}", style = MaterialTheme.typography.bodySmall)
-                        Text("Android ${device.androidVersion.ifBlank { "—" }} · App ${device.appVersion.ifBlank { "—" }}", style = MaterialTheme.typography.bodySmall)
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            OutlinedButton(onClick = { vm.grantDevice(device.deviceId) }, enabled = !state.vipBusy) { Text("Grant 1 hour") }
-                            Spacer(Modifier.padding(3.dp))
-                            OutlinedButton(onClick = { vm.revokeDevice(device.deviceId) }, enabled = !state.vipBusy) { Text("Revoke") }
-                        }
+                        Text("Expires: ${device.expiresAt.ifBlank { "—" }}", style = MaterialTheme.typography.bodySmall)
+                        Text("Added: ${device.createdAt.ifBlank { "—" }}", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -178,7 +168,7 @@ private fun SettingsScreen(vm: AdminViewModel, state: AdminUiState) {
         var vipUrl by remember(state.vipApiBaseUrl) { mutableStateOf(state.vipApiBaseUrl) }
         var vipKey by remember(state.vipAdminKey) { mutableStateOf(state.vipAdminKey) }
         Field("VIP API base URL", vipUrl) { vipUrl = it; vm.updateVipApi(vipUrl, vipKey) }
-        OutlinedTextField(vipKey, { vipKey = it; vm.updateVipApi(vipUrl, vipKey) }, modifier = Modifier.fillMaxWidth(), label = { Text("A4_ADMIN_API_KEY") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+        OutlinedTextField(vipKey, { vipKey = it; vm.updateVipApi(vipUrl, vipKey) }, modifier = Modifier.fillMaxWidth(), label = { Text("Admin Secret (X-Admin-Secret)") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
         OutlinedButton(onClick = vm::saveVipApiCredentials) { Icon(Icons.Default.Save, null); Text("Save VIP API settings securely") }
     }
 }
@@ -267,35 +257,15 @@ private fun ServersScreen(vm: AdminViewModel, state: AdminUiState) {
 @Composable
 private fun VipAccessScreen(vm: AdminViewModel, state: AdminUiState) {
     var id by remember(state.vipDeviceId) { mutableStateOf(state.vipDeviceId) }
-    var durationUnit by remember { mutableStateOf("Hours") }
-    var durationValue by remember { mutableStateOf("1") }
-    val maxDuration = when (durationUnit) { "Months" -> 12; "Days" -> 30; else -> 720 }
-    val selectedDuration = durationValue.toIntOrNull()?.takeIf { it in 1..maxDuration }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Device ID VIP access", style = MaterialTheme.typography.titleLarge)
-        Text("Enter the exact Device ID shown in A4 VPN Settings. Expiry is calculated in UTC.")
+        Text("Enter the exact Device ID shown in A4 VPN Settings to check its VIP status.")
         Field("Device ID", id) { id = it; vm.updateVipDeviceId(it) }
-        ChipChoices("Duration unit", durationUnit, listOf("Months", "Days", "Hours")) { unit ->
-            durationUnit = unit
-            durationValue = "1"
-        }
-        Field("$durationUnit (1–$maxDuration)", durationValue) { value -> durationValue = value.filter(Char::isDigit).take(3) }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(enabled = !state.vipBusy, onClick = { vm.updateVipDeviceId(id); vm.lookupVip() }) { Text("Lookup") }
-            Button(enabled = !state.vipBusy && id.trim().length >= 8 && selectedDuration != null, onClick = {
-                vm.updateVipDeviceId(id)
-                when (durationUnit) {
-                    "Months" -> vm.updateVipDuration(months = selectedDuration!!, days = 0, hours = 0)
-                    "Days" -> vm.updateVipDuration(months = 0, days = selectedDuration!!, hours = 0)
-                    else -> vm.updateVipDuration(months = 0, days = 0, hours = selectedDuration!!)
-                }
-                vm.grantVip()
-            }) { Text("Grant VIP") }
-            OutlinedButton(enabled = !state.vipBusy, onClick = { vm.updateVipDeviceId(id); vm.revokeVip() }) { Text("Revoke") }
-        }
+        OutlinedButton(enabled = !state.vipBusy && id.trim().length >= 8, onClick = { vm.updateVipDeviceId(id); vm.lookupVip() }) { Text("Lookup status") }
         if (state.vipBusy) CircularProgressIndicator()
+        state.vipApiError?.let { Text("Error: $it", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         state.vipStatus?.let { Text("Status: $it${state.vipExpiresAt?.let { expiry -> " · expires $expiry" }.orEmpty()}", style = MaterialTheme.typography.bodyLarge) }
-        Text("Expired access is denied by the API status response. Revokes take effect on the next A4 VPN check.", style = MaterialTheme.typography.bodySmall)
+        Text("This Worker provides status lookup and VIP device listing. It has no direct Admin grant or revoke route; activation requires a reseller key, and no revoke endpoint is implemented.", style = MaterialTheme.typography.bodySmall)
     }
 }
 
