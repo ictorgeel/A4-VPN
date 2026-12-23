@@ -75,11 +75,20 @@ fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                        Text(
-                            server.cardDisplayName(language),
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
+                        Row(
+                            Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            server.countryFlag()?.let { flag ->
+                                Text(flag, style = MaterialTheme.typography.titleMedium)
+                            }
+                            Text(
+                                server.cardDisplayName(language),
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                        }
                         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             ServerTierBadge(isVip = server.isVip, language = language)
                             if (isSelected) Text(t("selected"), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)

@@ -26,6 +26,7 @@ object AppStrings {
             "uploaded" -> if (my) "အပ်လုဒ်လုပ်ပြီး" else "Uploaded"
             "select_server_title" -> if (my) "ဆာဗာ / ဖွဲ့စည်းပုံ ရွေးရန်" else "Select server / config"
             "available_servers" -> if (my) "ဆာဗာ ရရှိနိုင်သည်" else "servers available"
+            "server" -> if (my) "ဆာဗာ" else "Server"
             "loading" -> if (my) "ဖတ်နေသည်…" else "Loading…"
             "refresh" -> if (my) "အသစ်ပြန်ယူရန်" else "Refresh"
             "unavailable" -> if (my) "ဤဖွဲ့စည်းပုံကို ယခုချိတ်ဆက်၍မရပါ" else "This config is currently unavailable"

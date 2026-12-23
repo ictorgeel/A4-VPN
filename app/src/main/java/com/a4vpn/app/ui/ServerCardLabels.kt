@@ -24,7 +24,5 @@ internal fun Server.cardDisplayName(language: String): String {
         .split(Regex("[\\s_/|·,:;()\\[\\]{}-]+"))
         .filter(String::isNotBlank)
         .filterNot { it.uppercase(Locale.ROOT) in hiddenServerLabelTokens }
-    return tokens.joinToString(" ").ifBlank {
-        AppStrings.text(if (isVip) "vip_servers" else "free_servers", language)
-    }
+    return tokens.joinToString(" ").ifBlank { localizedCountry(language) ?: AppStrings.text("server", language) }
 }

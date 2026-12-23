@@ -48,6 +48,7 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
     val language by vm.language.collectAsState()
     val t: (String) -> String = { AppStrings.text(it, language) }
     val connected by vm.connected.collectAsState()
+    val connectedServer by vm.connectedServer.collectAsState()
     val connecting by vm.connecting.collectAsState()
     val duration by vm.duration.collectAsState()
     val downloadSpeed by vm.downloadSpeed.collectAsState()
@@ -78,6 +79,13 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
 
         // Signature v1.1.0 purple connect control: soft aura and dashed outer ring.
         Box(Modifier.fillMaxWidth().height(230.dp), contentAlignment = Alignment.Center) {
+            if (connected) {
+                val countryName = connectedServer?.localizedCountry(language)
+                val countryFlag = connectedServer?.countryFlag()
+                if (countryName != null && countryFlag != null) {
+                    CountryBadge(countryFlag, countryName, Modifier.align(Alignment.TopCenter))
+                }
+            }
             Canvas(Modifier.size(220.dp)) {
                 val center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
                 val radius = size.minDimension / 2f
@@ -143,6 +151,20 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             MetricCard(t("downloaded"), downloaded, modifier = Modifier.weight(1f))
             MetricCard(t("uploaded"), uploaded, modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun CountryBadge(flag: String, countryName: String, modifier: Modifier = Modifier) {
+    Surface(modifier = modifier, shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant) {
+        Row(
+            Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(flag, style = MaterialTheme.typography.labelMedium)
+            Text(countryName, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

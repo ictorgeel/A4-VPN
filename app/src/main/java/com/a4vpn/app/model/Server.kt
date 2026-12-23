@@ -15,6 +15,7 @@ data class Server(
     val enabled: Boolean = true,
     val validationError: String? = null,
     val isVip: Boolean = false,
+    val countryCode: String? = null,
 ) {
     private val uuidPattern = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
@@ -80,6 +81,15 @@ data class Server(
                 .ifBlank { source.optString("Name") }
                 .ifBlank { outbound.optString("tag") }
                 .ifBlank { outbound.optString("server", "ဆာဗာ ${index + 1}") }
+            val countryCode = CountryMetadata.resolveCode(
+                source.optString("country_code"),
+                source.optString("countryCode"),
+                source.optString("country_name"),
+                source.optString("countryName"),
+                source.optString("country"),
+                source.optString("region"),
+                displayName,
+            )
             return Server(
                 id = source.optString("id").ifBlank { "server-${displayName.hashCode()}-${outbound.optString("server")}:${outbound.optInt("server_port", 0)}" },
                 name = displayName,
@@ -90,6 +100,7 @@ data class Server(
                 enabled = !source.has("enabled") || source.optBoolean("enabled", true),
                 validationError = validationError,
                 isVip = isVip,
+                countryCode = countryCode,
             )
         }
 
@@ -274,7 +285,15 @@ data class Server(
                 query["host"]?.takeIf { it.isNotBlank() }?.let { transport.put("headers", JSONObject().put("Host", it)) }
                 outbound.put("transport", transport)
             }
-            Server(source.optString("id").ifBlank { "server-$index" }, source.optString("Name", "VLESS ${index + 1}"), source.optString("Category", "ဆာဗာအားလုံး"), "အခမဲ့", "VLESS", outbound)
+            val name = source.optString("Name", "VLESS ${index + 1}")
+            val countryCode = CountryMetadata.resolveCode(
+                source.optString("country_code"),
+                source.optString("countryCode"),
+                source.optString("country"),
+                source.optString("region"),
+                name,
+            )
+            Server(source.optString("id").ifBlank { "server-$index" }, name, source.optString("Category", "ဆာဗာအားလုံး"), "အခမဲ့", "VLESS", outbound, countryCode = countryCode)
         }.getOrNull()
     }
 }

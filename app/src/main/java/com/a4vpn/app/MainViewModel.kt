@@ -29,6 +29,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     val servers = MutableStateFlow<List<Server>>(emptyList())
     val selected = MutableStateFlow<Server?>(null)
+    val connectedServer = MutableStateFlow<Server?>(null)
     val connected = MutableStateFlow(false)
     val connecting = MutableStateFlow(false)
     val connectionError = MutableStateFlow<String?>(null)
@@ -62,9 +63,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 connecting.value = false
                 connectionError.value = intent.getStringExtra(Constants.EXTRA_VPN_ERROR).orEmpty().ifBlank { null }
                 if (connected.value) {
+                    connectedServer.value = A4VpnService.ServerJsonHolder.server ?: selected.value
                     startedAt = System.currentTimeMillis()
                     downloadSpeed.value = "0 B/s"
                     uploadSpeed.value = "0 B/s"
+                } else {
+                    connectedServer.value = null
                 }
             }
         }

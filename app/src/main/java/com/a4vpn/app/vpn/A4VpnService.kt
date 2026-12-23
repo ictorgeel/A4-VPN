@@ -200,7 +200,8 @@ class A4VpnService : VpnService() {
                 connection.readTimeout = 8_000
                 connection.setRequestProperty("Cache-Control", "no-cache")
                 val code = connection.responseCode
-                if (code in 100..599) {
+                val healthy = if (endpoint.endsWith("/generate_204")) code == 204 else code in 200..299
+                if (healthy) {
                     LogStore.add("VPN traffic health check အောင်မြင်ပါသည် — HTTP $code")
                     return true
                 }
@@ -217,15 +218,23 @@ class A4VpnService : VpnService() {
     private fun startHealthMonitor() {
         healthJob?.cancel()
         healthJob = serviceScope.launch {
+            var consecutiveFailures = 0
             while (isActive && !stopping) {
                 delay(30_000)
                 if (!isActive || stopping) break
                 if (!verifyTunnelTraffic()) {
+                    consecutiveFailures += 1
+                    if (consecutiveFailures < 3) {
+                        LogStore.add("VPN health check ယာယီမအောင်မြင်ပါ (${consecutiveFailures}/3)။ ချိတ်ဆက်မှုကို ဆက်ထိန်းထားပါမည်။")
+                        continue
+                    }
                     LogStore.add("VPN traffic ပြတ်တောက်နေပါသည်။ sing-box ကို ပြန်လည်စတင်နေပါသည်။")
                     manager?.stop()
                     manager = null
                     handleEngineStopped()
                     break
+                } else {
+                    consecutiveFailures = 0
                 }
             }
         }
