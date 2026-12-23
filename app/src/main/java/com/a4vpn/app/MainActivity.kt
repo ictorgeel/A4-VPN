@@ -48,7 +48,11 @@ class MainActivity : ComponentActivity() {
                     if (it.resultCode == Activity.RESULT_OK) vm.toggle()
                 }
                 A4App(vm) {
-                    vm.prepare()?.let { prepare.launch(it) } ?: vm.toggle()
+                    if (vm.selected.value?.isVip == true && !vm.vipActive.value) {
+                        vm.toggle()
+                    } else {
+                        vm.prepare()?.let { prepare.launch(it) } ?: vm.toggle()
+                    }
                 }
             }
         }
@@ -63,6 +67,11 @@ fun A4App(vm: MainViewModel, onConnect: () -> Unit) {
     var page by remember { mutableStateOf(AppPage.HOME) }
     val darkTheme by vm.darkTheme.collectAsState()
     val language by vm.language.collectAsState()
+    val vipActive by vm.vipActive.collectAsState()
+    val vipExpiresAt by vm.vipExpiresAt.collectAsState()
+    val vipChecking by vm.vipChecking.collectAsState()
+    val vipStatusMessage by vm.vipStatusMessage.collectAsState()
+    val vipCheckDetail by vm.vipCheckDetail.collectAsState()
     val t: (String) -> String = { AppStrings.text(it, language) }
 
     Scaffold(
@@ -116,6 +125,12 @@ fun A4App(vm: MainViewModel, onConnect: () -> Unit) {
                 onThemeChanged = vm::setDarkTheme,
                 language = language,
                 onLanguageChanged = vm::setLanguage,
+                vipActive = vipActive,
+                vipExpiresAt = vipExpiresAt,
+                vipChecking = vipChecking,
+                vipStatusMessage = vipStatusMessage,
+                vipCheckDetail = vipCheckDetail,
+                onCheckVip = { vm.checkVipStatus() },
                 modifier = Modifier.padding(padding),
             )
             AppPage.LOGS -> LogScreen(vm.logs, language) { page = AppPage.HOME }

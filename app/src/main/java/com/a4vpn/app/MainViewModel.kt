@@ -7,19 +7,24 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.net.TrafficStats
 import android.net.VpnService
+import android.provider.Settings
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.a4vpn.app.data.ServerRepository
+import com.a4vpn.app.data.VipEntitlement
+import com.a4vpn.app.data.VipStatusRepository
 import com.a4vpn.app.model.Server
 import com.a4vpn.app.vpn.A4VpnService
 import com.a4vpn.app.vpn.LogStore
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val repository = ServerRepository(app)
+    private val vipRepository = VipStatusRepository(app)
     private val preferences = app.getSharedPreferences(Constants.PREFS, Context.MODE_PRIVATE)
 
     val servers = MutableStateFlow<List<Server>>(emptyList())
@@ -42,6 +47,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val catalogSource = MutableStateFlow(ServerRepository.Source.FALLBACK)
     val catalogFetchedAt = MutableStateFlow(0L)
     val githubToken = MutableStateFlow(preferences.getString(Constants.GITHUB_API_TOKEN_PREF, "").orEmpty())
+    val vipActive = MutableStateFlow(false)
+    val vipExpiresAt = MutableStateFlow("")
+    val vipChecking = MutableStateFlow(false)
+    val vipFromCache = MutableStateFlow(false)
+    val vipStatusMessage = MutableStateFlow("vip_not_checked")
+    val vipCheckDetail = MutableStateFlow<String?>(null)
 
     private var startedAt = 0L
     private val vpnStateReceiver = object : BroadcastReceiver() {
@@ -66,7 +77,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             IntentFilter(Constants.ACTION_VPN_STATE),
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
+        vipRepository.activeCachedStatus(currentDeviceId())?.let(::applyVipStatus)
         refresh(force = false)
+        checkVipStatus(manual = false)
         viewModelScope.launch {
             var lastRx = 0L
             var lastTx = 0L
@@ -175,6 +188,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             )
             connected.value = false
         } else {
+            if (server.isVip) {
+                val cachedEntitlement = vipRepository.activeCachedStatus(currentDeviceId())
+                if (cachedEntitlement == null) {
+                    vipActive.value = false
+                    vipFromCache.value = false
+                    vipExpiresAt.value = ""
+                    connectionError.value = if (language.value == "my") {
+                        "VIP အသုံးပြုခွင့်ကို မစစ်ဆေးရသေးပါ။ VIP အခြေအနေကို စစ်ဆေးပြီး ပြန်ကြိုးစားပါ။"
+                    } else {
+                        "VIP access is not confirmed. Check VIP status, then try again."
+                    }
+                    checkVipStatus(manual = false)
+                    return
+                }
+                applyVipStatus(cachedEntitlement)
+            }
             if (connecting.value) return
             connectionError.value = null
             if (!server.enabled || !server.connectable) {
@@ -212,6 +241,74 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val cleaned = token.trim()
         githubToken.value = cleaned
         preferences.edit().putString(Constants.GITHUB_API_TOKEN_PREF, cleaned).apply()
+    }
+
+    fun checkVipStatus(manual: Boolean = true) {
+        val deviceId = currentDeviceId()
+        if (deviceId.isBlank()) {
+            vipActive.value = false
+            vipStatusMessage.value = "vip_check_error"
+            vipCheckDetail.value = "Android Device ID is unavailable"
+            return
+        }
+        // A manual check discards stale or differently-cased device cache entries, but keeps
+        // the same device's unexpired entitlement available if the network is unavailable.
+        vipRepository.clearStaleCacheFor(deviceId)
+        vipRepository.activeCachedStatus(deviceId)?.let(::applyVipStatus)
+        if (vipChecking.value) return
+        if (manual || !vipActive.value) vipStatusMessage.value = "vip_checking"
+        vipCheckDetail.value = null
+        vipChecking.value = true
+        viewModelScope.launch {
+            try {
+                val result = vipRepository.fetchStatus(deviceId)
+                vipRepository.cacheStatus(result)
+                vipActive.value = result.active
+                vipExpiresAt.value = result.expiresAt
+                vipFromCache.value = false
+                vipStatusMessage.value = when {
+                    result.active -> "vip_active"
+                    result.status == "not_found" -> "vip_not_found"
+                    else -> "vip_inactive"
+                }
+                if (result.active) clearVipConnectionError()
+                vipCheckDetail.value = null
+            } catch (error: Exception) {
+                val cached = vipRepository.activeCachedStatus(deviceId)
+                if (cached != null) {
+                    applyVipStatus(cached)
+                    vipStatusMessage.value = "vip_cached_check_failed"
+                    vipCheckDetail.value = error.message
+                } else {
+                    vipActive.value = false
+                    vipExpiresAt.value = ""
+                    vipFromCache.value = false
+                    vipStatusMessage.value = "vip_check_error"
+                    vipCheckDetail.value = error.message
+                }
+            } finally {
+                vipChecking.value = false
+            }
+        }
+    }
+
+    private fun currentDeviceId(): String = Settings.Secure.getString(
+        getApplication<Application>().contentResolver,
+        Settings.Secure.ANDROID_ID,
+    ).orEmpty().trim().lowercase(Locale.ROOT)
+
+    private fun applyVipStatus(status: VipEntitlement) {
+        vipActive.value = status.active
+        vipExpiresAt.value = status.expiresAt
+        vipFromCache.value = status.fromCache
+        vipStatusMessage.value = if (status.fromCache) "vip_active_cached" else "vip_active"
+        if (status.active) clearVipConnectionError()
+    }
+
+    private fun clearVipConnectionError() {
+        if (connectionError.value?.contains("VIP", ignoreCase = true) == true) {
+            connectionError.value = null
+        }
     }
 
     override fun onCleared() {

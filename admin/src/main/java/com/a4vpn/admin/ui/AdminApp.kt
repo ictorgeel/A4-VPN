@@ -155,26 +155,16 @@ private fun ServersScreen(vm: AdminViewModel, state: AdminUiState) {
                         onSave = vm::saveDraft,
                     )
                 } else {
+                    val freeServers = state.servers.withIndex().filter { !it.value.accessTier.equals("VIP", true) }
+                    val vipServers = state.servers.withIndex().filter { it.value.accessTier.equals("VIP", true) }
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
-                        itemsIndexed(state.servers) { index, server ->
-                            Card(Modifier.fillMaxWidth()) {
-                                Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text(server.tag.ifBlank { if (server.protocol == "SSH") "SSH Payload" else "Unnamed ${server.protocol}" }, style = MaterialTheme.typography.titleMedium)
-                                            Text("${server.protocol} · ${server.server}:${server.port} · ${if (server.enabled) "ACTIVE" else "DISABLED"}", style = MaterialTheme.typography.bodySmall)
-                                            if (server.protocol != "SSH") Text("${server.network} · TLS ${if (server.tls) "on" else "off"}", style = MaterialTheme.typography.bodySmall)
-                                        }
-                                        Switch(server.enabled, { vm.toggle(index) })
-                                    }
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                        IconButton(enabled = index > 0, onClick = { vm.move(index, index - 1) }) { Icon(Icons.Default.ArrowUpward, "Move up") }
-                                        IconButton(enabled = index < state.servers.lastIndex, onClick = { vm.move(index, index + 1) }) { Icon(Icons.Default.ArrowDownward, "Move down") }
-                                        IconButton(onClick = { vm.beginEdit(index) }) { Icon(Icons.Default.Edit, "Edit") }
-                                        IconButton(onClick = { vm.delete(index) }) { Icon(Icons.Default.Delete, "Delete") }
-                                    }
-                                }
-                            }
+                        item { Text("Free Servers (${freeServers.size})", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary) }
+                        itemsIndexed(freeServers) { _, entry ->
+                            AdminServerCard(vm, state, entry.index, entry.value)
+                        }
+                        item { Text("VIP Servers (${vipServers.size})", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 10.dp)) }
+                        itemsIndexed(vipServers) { _, entry ->
+                            AdminServerCard(vm, state, entry.index, entry.value)
                         }
                     }
                 }
@@ -195,6 +185,28 @@ private fun ServersScreen(vm: AdminViewModel, state: AdminUiState) {
                     Button(onClick = vm::pushJson, enabled = state.sha != null && state.jsonText.isNotBlank() && !state.busy, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Upload, null); Text("Save") }
                 }
                 if (state.document == null) Text("Load a4_config.json from Settings before applying or saving.", modifier = Modifier.padding(8.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdminServerCard(vm: AdminViewModel, state: AdminUiState, index: Int, server: ServerDraft) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(server.tag.ifBlank { if (server.protocol == "SSH") "SSH Payload" else "Unnamed ${server.protocol}" }, style = MaterialTheme.typography.titleMedium)
+                    Text("${server.accessTier} · ${server.protocol} · ${server.server}:${server.port} · ${if (server.enabled) "ACTIVE" else "DISABLED"}", style = MaterialTheme.typography.bodySmall)
+                    if (server.protocol != "SSH") Text("${server.network} · TLS ${if (server.tls) "on" else "off"}", style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(server.enabled, { vm.toggle(index) })
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                IconButton(enabled = index > 0, onClick = { vm.move(index, index - 1) }) { Icon(Icons.Default.ArrowUpward, "Move up") }
+                IconButton(enabled = index < state.servers.lastIndex, onClick = { vm.move(index, index + 1) }) { Icon(Icons.Default.ArrowDownward, "Move down") }
+                IconButton(onClick = { vm.beginEdit(index) }) { Icon(Icons.Default.Edit, "Edit") }
+                IconButton(onClick = { vm.delete(index) }) { Icon(Icons.Default.Delete, "Delete") }
             }
         }
     }
@@ -344,6 +356,8 @@ private fun ServerEditor(initial: ServerDraft, onCancel: () -> Unit, onSave: (Se
         }
         GroupTitle("Protocol")
         ChipChoices("Protocol", form.protocol, protocols) { form = form.copy(protocol = it) }
+        GroupTitle("Access tier")
+        ChipChoices("Server section", form.accessTier, listOf("Free", "VIP")) { form = form.copy(accessTier = it) }
 
         if (form.protocol.equals("SSH", ignoreCase = true)) {
             GroupTitle("SSH connection")

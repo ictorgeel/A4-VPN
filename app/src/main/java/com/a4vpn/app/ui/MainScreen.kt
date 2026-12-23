@@ -57,6 +57,8 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
     val catalogMessage by vm.catalogMessage.collectAsState()
     val catalogSource by vm.catalogSource.collectAsState()
     val catalogFetchedAt by vm.catalogFetchedAt.collectAsState()
+    val vipActive by vm.vipActive.collectAsState()
+    val vipChecking by vm.vipChecking.collectAsState()
 
     val status = when {
         connected -> t("connected")
@@ -173,8 +175,15 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
             message = catalogMessage,
             source = catalogSource,
             fetchedAt = catalogFetchedAt,
-            choose = { server -> vm.selected.value = server; vm.showServers.value = false },
+            vipActive = vipActive,
+            vipChecking = vipChecking,
+            choose = { server ->
+                vm.selected.value = server
+                vm.showServers.value = false
+                if (server.isVip && !vipActive) vm.checkVipStatus()
+            },
             refresh = { vm.refresh(force = true) },
+            checkVip = { vm.checkVipStatus() },
         )
     }
 }

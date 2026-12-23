@@ -14,6 +14,7 @@ data class Server(
     val outbound: JSONObject,
     val enabled: Boolean = true,
     val validationError: String? = null,
+    val isVip: Boolean = false,
 ) {
     private val uuidPattern = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
@@ -53,6 +54,18 @@ data class Server(
             else -> value.lowercase().ifBlank { "vless" }
         }
 
+        private fun isVipEntry(source: JSONObject): Boolean {
+            val canonicalTier = listOf("accessTier", "access_tier", "tier").firstNotNullOfOrNull { key ->
+                source.optString(key).trim().takeIf(String::isNotBlank)
+            }
+            if (canonicalTier != null) return canonicalTier.equals("vip", true) || canonicalTier.equals("premium", true)
+            for (key in listOf("vip", "isVip", "is_vip")) {
+                if (source.has(key) && !source.isNull(key)) return source.optBoolean(key, false)
+            }
+            val plan = source.optString("plan").trim()
+            return plan.equals("vip", true) || plan.equals("premium", true)
+        }
+
         fun fromJson(source: JSONObject, index: Int = 0): Server {
             val outbound = normalizeOutbound(source)
             val transportType = (source.optJSONObject("outbound") ?: source).optJSONObject("transport")?.optString("type").orEmpty().lowercase()
@@ -61,6 +74,7 @@ data class Server(
             } else null
             val protocolValue = source.optString("protocol").ifBlank { source.optString("type", outbound.optString("type", "vless")) }
             val protocol = protocolLabel(protocolValue)
+            val isVip = isVipEntry(source)
             val displayName = source.optString("name")
                 .ifBlank { source.optString("tag") }
                 .ifBlank { source.optString("Name") }
@@ -70,11 +84,12 @@ data class Server(
                 id = source.optString("id").ifBlank { "server-${displayName.hashCode()}-${outbound.optString("server")}:${outbound.optInt("server_port", 0)}" },
                 name = displayName,
                 category = source.optString("category", "ဆာဗာအားလုံး"),
-                plan = source.optString("plan", "အခမဲ့"),
+                plan = source.optString("plan").ifBlank { if (isVip) "VIP" else "အခမဲ့" },
                 protocol = protocol,
                 outbound = outbound,
                 enabled = !source.has("enabled") || source.optBoolean("enabled", true),
                 validationError = validationError,
+                isVip = isVip,
             )
         }
 

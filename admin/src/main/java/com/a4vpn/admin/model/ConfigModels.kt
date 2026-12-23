@@ -19,6 +19,7 @@ data class ServerDraft(
     val flow: String = "",
     val encryption: String = "none",
     val enabled: Boolean = true,
+    val accessTier: String = "Free",
     val tls: Boolean = true,
     val serverName: String = "",
     val security: String = "",
@@ -70,6 +71,18 @@ data class ServerDraft(
             else -> "VLESS"
         }
 
+        private fun accessTierFor(item: JSONObject): String {
+            val canonical = listOf("accessTier", "access_tier", "tier").firstNotNullOfOrNull { key ->
+                item.optString(key).trim().takeIf(String::isNotBlank)
+            }
+            if (canonical != null) return if (canonical.equals("vip", true) || canonical.equals("premium", true)) "VIP" else "Free"
+            for (key in listOf("vip", "isVip", "is_vip")) {
+                if (item.has(key) && !item.isNull(key)) return if (item.optBoolean(key, false)) "VIP" else "Free"
+            }
+            val plan = item.optString("plan").trim()
+            return if (plan.equals("vip", true) || plan.equals("premium", true)) "VIP" else "Free"
+        }
+
         private fun JSONArray.csv(): String = (0 until length()).joinToString(",") { optString(it) }
 
         fun fromJson(item: JSONObject): ServerDraft {
@@ -84,6 +97,7 @@ data class ServerDraft(
             val obfsObject = o.optJSONObject("obfs")
             return ServerDraft(
                 protocol = resolvedProtocol,
+                accessTier = accessTierFor(item),
                 tag = item.optString("tag", item.optString("name", item.optString("Name", o.optString("tag")))),
                 server = o.optString("server", item.optString("server", item.optString("host"))),
                 port = o.optString("server_port", o.optString("port", item.optString("server_port", item.optString("port", if (resolvedProtocol == "SSH") "22" else "443")))),
@@ -169,6 +183,7 @@ class ConfigDocument private constructor(private val root: JSONObject, val serve
 
     fun upsert(index: Int?, draft: ServerDraft) {
         val target = if (index != null && index in 0 until array.length()) array.getJSONObject(index) else JSONObject()
+        target.put("accessTier", if (draft.accessTier.equals("VIP", true)) "VIP" else "Free")
         if (draft.protocol == "SSH") {
             target.put("protocol", "SSH")
             target.put("type", "ssh")

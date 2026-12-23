@@ -18,7 +18,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -39,11 +45,15 @@ fun ServerBottomSheet(
     message: String?,
     source: ServerRepository.Source,
     fetchedAt: Long,
+    vipActive: Boolean,
+    vipChecking: Boolean,
     choose: (Server) -> Unit,
     refresh: () -> Unit,
+    checkVip: () -> Unit,
 ) {
     val t: (String) -> String = { AppStrings.text(it, language) }
     val borderColor = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color.White else Color.Black
+    var selectedTier by remember { mutableStateOf(0) }
 
     ModalBottomSheet(onDismissRequest = { selected?.let(choose) }) {
         Column(Modifier.fillMaxWidth().padding(20.dp)) {
@@ -92,8 +102,19 @@ fun ServerBottomSheet(
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
             }
+            TabRow(selectedTabIndex = selectedTier) {
+                Tab(selected = selectedTier == 0, onClick = { selectedTier = 0 }, text = { Text(t("free_servers")) })
+                Tab(selected = selectedTier == 1, onClick = { selectedTier = 1 }, text = { Text(t("vip_servers")) })
+            }
+            if (selectedTier == 1 && !vipActive) {
+                OutlinedButton(onClick = checkVip, enabled = !vipChecking, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    Text(if (vipChecking) t("vip_checking") else t("check_vip"))
+                }
+                Text(t("vip_locked"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            val visibleServers = servers.filter { it.isVip == (selectedTier == 1) }
             LazyColumn {
-                items(servers, key = { it.id }) { server ->
+                items(visibleServers, key = { it.id }) { server ->
                     Card(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                         shape = RoundedCornerShape(12.dp),
@@ -101,8 +122,11 @@ fun ServerBottomSheet(
                     ) {
                         ListItem(
                             headlineContent = { Text(server.name) },
-                            supportingContent = { Text("${server.protocol} • ${server.plan}") },
-                            trailingContent = { if (server.id == selected?.id) Text("✓") },
+                            supportingContent = { Text("${server.protocol} • ${server.plan}${if (server.isVip && !vipActive) " • ${t("vip_locked")}" else ""}") },
+                            trailingContent = {
+                                if (server.id == selected?.id) Text("✓")
+                                else if (server.isVip && !vipActive) Text("VIP", color = MaterialTheme.colorScheme.error)
+                            },
                             modifier = Modifier.fillMaxWidth().clickable { choose(server) },
                         )
                     }

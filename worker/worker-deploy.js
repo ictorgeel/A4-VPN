@@ -253,6 +253,13 @@ function sqliteUtc(date) {
   return date.toISOString().replace("T", " ").replace(/\.\d{3}Z$/, "");
 }
 
+async function canonicalVipDeviceId(db, value) {
+  const normalized = String(value ?? "").trim().toLowerCase();
+  if (!normalized) return "";
+  const existing = await db.prepare("SELECT device_id FROM vip_devices WHERE lower(trim(device_id))=? ORDER BY expires_at DESC, created_at DESC LIMIT 1").bind(normalized).first();
+  return existing?.device_id || normalized;
+}
+
 function parseDbDate(value) {
   if (!value) return NaN;
   const string = String(value);
@@ -260,9 +267,10 @@ function parseDbDate(value) {
 }
 
 async function vipStatus(url, env) {
-  const deviceId = url.searchParams.get("device_id") ?? url.searchParams.get("deviceId");
-  if (!deviceId) return error(400, "device_id required");
-  const row = await env.DB.prepare("SELECT device_id,plan_name,expires_at FROM vip_devices WHERE device_id=?").bind(deviceId).first();
+  const requestedId = (url.searchParams.get("device_id") ?? url.searchParams.get("deviceId") ?? "").trim();
+  if (!requestedId) return error(400, "device_id required");
+  const normalizedId = requestedId.toLowerCase();
+  const row = await env.DB.prepare("SELECT device_id,plan_name,expires_at FROM vip_devices WHERE lower(trim(device_id))=? ORDER BY expires_at DESC, created_at DESC LIMIT 1").bind(normalizedId).first();
   const now = Date.now();
   const expiryMs = row ? parseDbDate(row.expires_at) : NaN;
   const active = Boolean(row && Number.isFinite(expiryMs) && expiryMs > now);
@@ -279,7 +287,7 @@ async function vipStatus(url, env) {
     active, expired: !active, status: active ? "active" : "expired",
     remaining_seconds: remainingSeconds, remaining_days: remainingDays, remaining_time: remainingTime,
   } : {
-    device_id: deviceId, plan_name: null, expires_at: null, active: false, expired: false,
+    device_id: normalizedId, plan_name: null, expires_at: null, active: false, expired: false,
     status: "not_found", remaining_seconds: 0, remaining_days: 0, remaining_time: remainingTime,
   });
 }
@@ -287,10 +295,11 @@ async function vipStatus(url, env) {
 async function adminVipChange(request, env, action) {
   const body = await readJson(request);
   if (!body) return error(400, "A JSON object is required");
-  const deviceId = String(body.device_id ?? body.deviceId ?? "").trim();
-  if (!deviceId || deviceId.length > 200) return error(400, "device_id is required");
+  const submittedDeviceId = String(body.device_id ?? body.deviceId ?? "").trim();
+  if (!submittedDeviceId || submittedDeviceId.length > 200) return error(400, "device_id is required");
   await ensureAdminSchema(env.DB);
-  const existing = await env.DB.prepare("SELECT expires_at FROM vip_devices WHERE device_id=?").bind(deviceId).first();
+  const deviceId = await canonicalVipDeviceId(env.DB, submittedDeviceId);
+  const existing = await env.DB.prepare("SELECT expires_at FROM vip_devices WHERE lower(trim(device_id))=? ORDER BY expires_at DESC, created_at DESC LIMIT 1").bind(deviceId.toLowerCase()).first();
   const now = new Date();
   let expiresAt;
   let duration = { value: null, unit: null };
@@ -365,10 +374,11 @@ export default {
         if (resellerId === null) return error(env.RESELLER_KEY || env.RESELLER_KEYS ? 401 : 503, "Unauthorized");
         const body = await readJson(request);
         if (!body) return error(400, "A JSON object is required");
-        const deviceId = String(body.device_id ?? body.deviceId ?? "").trim();
+        const submittedDeviceId = String(body.device_id ?? body.deviceId ?? "").trim();
         const bodyResellerId = String(body.reseller_id ?? body.resellerId ?? "").trim();
         const months = body.months ?? (body.years ? 12 * Number(body.years) : body.duration?.months ?? (body.duration?.years ? 12 * Number(body.duration.years) : 0));
-        if (!deviceId || bodyResellerId !== resellerId || !Number.isInteger(months) || months < 1 || months > 1200) return error(400, "Invalid activation request");
+        if (!submittedDeviceId || submittedDeviceId.length > 200 || bodyResellerId !== resellerId || !Number.isInteger(months) || months < 1 || months > 1200) return error(400, "Invalid activation request");
+        const deviceId = await canonicalVipDeviceId(env.DB, submittedDeviceId);
         const interval = `+${months} months`;
         const results = await env.DB.batch([
           env.DB.prepare("INSERT INTO vip_devices(device_id,plan_name,expires_at,activated_by) VALUES(?,'VIP',datetime('now',?),?) ON CONFLICT(device_id) DO UPDATE SET plan_name='VIP',expires_at=datetime(CASE WHEN vip_devices.expires_at>datetime('now') THEN vip_devices.expires_at ELSE datetime('now') END,?),activated_by=excluded.activated_by").bind(deviceId, interval, resellerId, interval),

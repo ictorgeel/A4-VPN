@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -14,9 +15,12 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -30,6 +34,9 @@ fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
     val selected by vm.selected.collectAsState()
     val refreshing by vm.refreshing.collectAsState()
     val message by vm.catalogMessage.collectAsState()
+    val vipActive by vm.vipActive.collectAsState()
+    val vipChecking by vm.vipChecking.collectAsState()
+    var selectedTier by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(0) }
 
     Column(modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -42,8 +49,19 @@ fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
             }
         }
         message?.let { Text(it, modifier = Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall) }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.padding(top = 10.dp)) {
-            items(servers, key = { it.id }) { server ->
+        TabRow(selectedTabIndex = selectedTier) {
+            Tab(selected = selectedTier == 0, onClick = { selectedTier = 0 }, text = { Text(t("free_servers")) })
+            Tab(selected = selectedTier == 1, onClick = { selectedTier = 1 }, text = { Text(t("vip_servers")) })
+        }
+        if (selectedTier == 1 && !vipActive) {
+            OutlinedButton(onClick = { vm.checkVipStatus() }, enabled = !vipChecking, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                Text(if (vipChecking) t("vip_checking") else t("check_vip"))
+            }
+            Text(t("vip_locked"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        val shownServers = servers.filter { it.isVip == (selectedTier == 1) }
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 10.dp)) {
+            items(shownServers, key = { it.id }) { server ->
                 val isSelected = server.id == selected?.id
                 Card(
                     modifier = Modifier.fillMaxWidth().clickable { vm.selected.value = server },
@@ -60,7 +78,9 @@ fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
                         Column(Modifier.weight(1f)) {
                             Text(server.name, style = MaterialTheme.typography.titleMedium)
                             Text("${server.protocol} · ${server.plan} · ${server.category}", style = MaterialTheme.typography.bodySmall)
-                            if (!server.connectable || !server.enabled) {
+                            if (server.isVip && !vipActive) {
+                                Text(t("vip_locked"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                            } else if (!server.connectable || !server.enabled) {
                                 Text(server.validationError ?: t("unavailable"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
                             }
                         }

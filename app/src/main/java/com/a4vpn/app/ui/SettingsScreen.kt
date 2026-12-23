@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -28,12 +29,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.util.Locale
 
 private const val TELEGRAM_USERNAME = "thantzin2002A"
 
@@ -43,12 +46,18 @@ fun SettingsScreen(
     onThemeChanged: (Boolean) -> Unit,
     language: String,
     onLanguageChanged: (String) -> Unit,
+    vipActive: Boolean,
+    vipExpiresAt: String,
+    vipChecking: Boolean,
+    vipStatusMessage: String,
+    vipCheckDetail: String?,
+    onCheckVip: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val t: (String) -> String = { AppStrings.text(it, language) }
     val deviceId = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
-        ?.takeIf { it.isNotBlank() } ?: t("unavailable_value")
+        ?.trim()?.lowercase(Locale.ROOT)?.takeIf { it.isNotBlank() } ?: t("unavailable_value")
 
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -69,6 +78,20 @@ fun SettingsScreen(
                     Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(8.dp))
                     Text(t("copy_device"))
+                }
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(t("vip_status"), style = MaterialTheme.typography.titleMedium)
+                Text(t(vipStatusMessage), color = if (vipActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                if (vipExpiresAt.isNotBlank()) Text("${if (language == "my") "သက်တမ်းကုန်မည့်အချိန်" else "Expires"}: $vipExpiresAt", style = MaterialTheme.typography.bodySmall)
+                if (!vipCheckDetail.isNullOrBlank()) Text(vipCheckDetail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedButton(onClick = onCheckVip, enabled = !vipChecking, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.Refresh, contentDescription = null)
+                    Spacer(Modifier.size(8.dp))
+                    Text(if (vipChecking) t("vip_checking") else t("check_vip"))
                 }
             }
         }
