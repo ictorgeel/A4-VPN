@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -95,7 +96,16 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
             .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (shownServer != null) {
+                ServerTierPill(shownServer, language, Modifier.weight(1f))
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
             Surface(
                 shape = RoundedCornerShape(50),
                 color = if (connected) Color(0xFF12332B) else Color(0xFF211B36),
@@ -114,9 +124,9 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
             }
         }
 
+        // Together with the Column's 14dp spacing, this keeps 22dp clear above the neon ring.
+        Spacer(Modifier.height(8.dp))
         Box(Modifier.fillMaxWidth().height(236.dp), contentAlignment = Alignment.Center) {
-            shownServer?.let { ServerTierPill(it, language, Modifier.align(Alignment.TopCenter)) }
-
             Canvas(Modifier.size(224.dp)) {
                 val center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
                 val radius = size.minDimension / 2f
@@ -233,12 +243,19 @@ private fun ServerTierPill(server: Server, language: String, modifier: Modifier 
         border = androidx.compose.foundation.BorderStroke(1.dp, if (isVip) Color(0xFF7C4DFF) else HomeCardBorder),
     ) {
         Row(
-            Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             if (flag.isNotBlank()) Text(flag, style = MaterialTheme.typography.labelMedium)
-            Text(country, color = Color(0xFFF0EBFF), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                country,
+                modifier = Modifier.weight(1f),
+                color = Color(0xFFF0EBFF),
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             Surface(
                 shape = RoundedCornerShape(50),
                 color = if (isVip) Color(0xFF24183D) else Color(0xFF1A2132),
