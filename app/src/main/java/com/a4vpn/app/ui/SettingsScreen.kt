@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,30 +17,49 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.util.Locale
 
 private const val TELEGRAM_USERNAME = "thantzin2002A"
+
+private val SettingsBackgroundTop = Color(0xFF090617)
+private val SettingsBackgroundMiddle = Color(0xFF140B2D)
+private val SettingsBackgroundBottom = Color(0xFF0B071C)
+private val SettingsCard = Color(0xFF1E1938)
+private val SettingsCardAlt = Color(0xFF241D42)
+private val SettingsBorder = Color(0xFF3B3266)
+private val SettingsText = Color(0xFFF2EEFF)
+private val SettingsMuted = Color(0xFFBDB5DA)
+private val SettingsViolet = Color(0xFFA78BFA)
+private val SettingsVioletBright = Color(0xFFC084FC)
 
 @Composable
 fun SettingsScreen(
@@ -60,13 +81,22 @@ fun SettingsScreen(
         ?.trim()?.lowercase(Locale.ROOT)?.takeIf { it.isNotBlank() } ?: t("unavailable_value")
 
     Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = modifier.fillMaxSize()
+            .background(Brush.verticalGradient(listOf(SettingsBackgroundTop, SettingsBackgroundMiddle, SettingsBackgroundBottom)))
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(t("device_id"), style = MaterialTheme.typography.titleMedium)
-                Text(deviceId, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        SettingsCard {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SettingsCardTitle(t("device_id"))
+                Text(
+                    deviceId,
+                    color = SettingsText,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Button(
                     onClick = {
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -74,75 +104,183 @@ fun SettingsScreen(
                         Toast.makeText(context, t("copied_device"), Toast.LENGTH_SHORT).show()
                     },
                     modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = SettingsViolet,
+                        contentColor = Color(0xFF160D2E),
+                    ),
                 ) {
-                    Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.size(8.dp))
-                    Text(t("copy_device"))
+                    Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(t("copy_device"), fontWeight = FontWeight.Bold)
                 }
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(t("vip_status"), style = MaterialTheme.typography.titleMedium)
-                Text(t(vipStatusMessage), color = if (vipActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                if (vipExpiresAt.isNotBlank()) Text("${if (language == "my") "သက်တမ်းကုန်မည့်အချိန်" else "Expires"}: $vipExpiresAt", style = MaterialTheme.typography.bodySmall)
-                if (!vipCheckDetail.isNullOrBlank()) Text(vipCheckDetail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedButton(onClick = onCheckVip, enabled = !vipChecking, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.Refresh, contentDescription = null)
-                    Spacer(Modifier.size(8.dp))
-                    Text(if (vipChecking) t("vip_checking") else t("check_vip"))
+        SettingsCard(fill = SettingsCardAlt) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SettingsCardTitle(t("vip_status"))
+                Text(
+                    t(vipStatusMessage),
+                    color = if (vipActive) Color(0xFF6EE7B7) else SettingsMuted,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                if (vipExpiresAt.isNotBlank()) {
+                    Text(
+                        "${if (language == "my") "သက်တမ်းကုန်မည့်အချိန်" else "Expires"}: $vipExpiresAt",
+                        color = SettingsMuted,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                if (!vipCheckDetail.isNullOrBlank()) {
+                    Text(
+                        vipCheckDetail,
+                        color = SettingsMuted,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                OutlinedButton(
+                    onClick = onCheckVip,
+                    enabled = !vipChecking,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, SettingsViolet.copy(alpha = 0.85f)),
+                ) {
+                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp), tint = SettingsViolet)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (vipChecking) t("vip_checking") else t("check_vip"),
+                        color = SettingsText,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+        SettingsCard {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(18.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(t("appearance"), style = MaterialTheme.typography.titleMedium)
-                    Text(if (darkTheme) t("dark_mode") else t("light_mode"), style = MaterialTheme.typography.bodyMedium)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    SettingsCardTitle(t("appearance"))
+                    Text(
+                        if (darkTheme) t("dark_mode") else t("light_mode"),
+                        color = SettingsMuted,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
-                Switch(checked = darkTheme, onCheckedChange = onThemeChanged)
+                Switch(
+                    checked = darkTheme,
+                    onCheckedChange = onThemeChanged,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color(0xFF160D2E),
+                        checkedTrackColor = SettingsViolet,
+                        checkedBorderColor = SettingsViolet,
+                        uncheckedThumbColor = SettingsMuted,
+                        uncheckedTrackColor = Color(0xFF332A51),
+                        uncheckedBorderColor = SettingsBorder,
+                    ),
+                )
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(t("language_setting"), style = MaterialTheme.typography.titleMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FilterChip(
+        SettingsCard {
+            Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                SettingsCardTitle(t("language_setting"))
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    LanguagePill(
+                        label = "မြန်မာ",
                         selected = language == "my",
                         onClick = { onLanguageChanged("my") },
-                        label = { Text("မြန်မာ") },
                     )
-                    FilterChip(
+                    LanguagePill(
+                        label = "English",
                         selected = language == "en",
                         onClick = { onLanguageChanged("en") },
-                        label = { Text("English") },
                     )
                 }
             }
         }
 
-        Card(
-            modifier = Modifier.fillMaxWidth().clickable { openTelegram(context) },
-            shape = RoundedCornerShape(18.dp),
-        ) {
+        SettingsCard(modifier = Modifier.clickable { openTelegram(context) }) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(18.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Default.Send, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.size(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(t("contact"), style = MaterialTheme.typography.titleMedium)
-                    Text(t("contact_telegram"), style = MaterialTheme.typography.bodyMedium)
+                Surface(
+                    modifier = Modifier.size(38.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0x332E1D58),
+                ) {
+                    Icon(
+                        Icons.Default.Send,
+                        contentDescription = null,
+                        tint = SettingsViolet,
+                        modifier = Modifier.padding(9.dp),
+                    )
                 }
-                Text("›", style = MaterialTheme.typography.headlineSmall)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    SettingsCardTitle(t("contact"))
+                    Text(
+                        t("contact_telegram"),
+                        color = SettingsMuted,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Text("›", color = SettingsViolet, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Light)
             }
+        }
+    }
+}
+
+@Composable
+private fun SettingsCard(
+    modifier: Modifier = Modifier,
+    fill: Color = SettingsCard,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = fill),
+        border = BorderStroke(1.dp, SettingsBorder.copy(alpha = 0.9f)),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), content = content)
+    }
+}
+
+@Composable
+private fun SettingsCardTitle(text: String) {
+    Text(
+        text,
+        color = SettingsText,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.SemiBold,
+    )
+}
+
+@Composable
+private fun LanguagePill(label: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(50),
+        color = if (selected) Color(0x443D267A) else Color(0x33211B40),
+        border = BorderStroke(1.dp, if (selected) SettingsVioletBright else SettingsBorder),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            if (selected) Text("✓", color = SettingsViolet, fontWeight = FontWeight.Bold)
+            Text(label, color = if (selected) SettingsText else SettingsMuted, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
         }
     }
 }
