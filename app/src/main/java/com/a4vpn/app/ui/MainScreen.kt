@@ -1,12 +1,10 @@
 package com.a4vpn.app.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,7 +40,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.a4vpn.app.MainViewModel
-import com.a4vpn.app.model.Server
 
 private val ConnectionPurple = Color(0xFF7357D9)
 
@@ -50,23 +47,13 @@ private val ConnectionPurple = Color(0xFF7357D9)
 fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
     val language by vm.language.collectAsState()
     val t: (String) -> String = { AppStrings.text(it, language) }
-    val selected by vm.selected.collectAsState()
     val connected by vm.connected.collectAsState()
     val connecting by vm.connecting.collectAsState()
-    val connectionError by vm.connectionError.collectAsState()
-    val servers by vm.servers.collectAsState()
     val duration by vm.duration.collectAsState()
     val downloadSpeed by vm.downloadSpeed.collectAsState()
     val uploadSpeed by vm.uploadSpeed.collectAsState()
     val downloaded by vm.downloaded.collectAsState()
     val uploaded by vm.uploaded.collectAsState()
-    val showServers by vm.showServers.collectAsState()
-    val refreshing by vm.refreshing.collectAsState()
-    val catalogMessage by vm.catalogMessage.collectAsState()
-    val catalogSource by vm.catalogSource.collectAsState()
-    val catalogFetchedAt by vm.catalogFetchedAt.collectAsState()
-    val vipActive by vm.vipActive.collectAsState()
-    val vipChecking by vm.vipChecking.collectAsState()
 
     val status = when {
         connected -> t("connected")
@@ -83,11 +70,7 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("A4 VPN", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text(t("tagline"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             Surface(shape = RoundedCornerShape(50), color = statusColor.copy(alpha = 0.12f)) {
                 Text(status, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = statusColor, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             }
@@ -133,13 +116,6 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
             }
         }
 
-        if (!connectionError.isNullOrBlank()) {
-            Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-                Text(connectionError.orEmpty(), modifier = Modifier.padding(12.dp), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodySmall)
-            }
-        }
-
-        // Session timer card, separate from the connect control as in v1.1.0.
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(20.dp),
@@ -160,11 +136,6 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
             }
         }
 
-        if (connected && selected != null) {
-            Text(t("connected_server"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            ConnectedServerCard(selected!!)
-        }
-
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             MetricCard(t("download_speed"), downloadSpeed, "↓", Modifier.weight(1f))
             MetricCard(t("upload_speed"), uploadSpeed, "↑", Modifier.weight(1f))
@@ -172,82 +143,6 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             MetricCard(t("downloaded"), downloaded, modifier = Modifier.weight(1f))
             MetricCard(t("uploaded"), uploaded, modifier = Modifier.weight(1f))
-        }
-
-        // Retain the current main-screen server picker and its Free/VIP-aware sheet.
-        Card(
-            onClick = { vm.showServers.value = true },
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        ) {
-            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Column(Modifier.weight(1f)) {
-                    Text(t("selected_server"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(selected?.name ?: t("choose_server"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(selected?.let { "${it.protocol} · ${it.plan}" } ?: t("choose_config"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                }
-                Text(t("change"), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
-            }
-        }
-    }
-
-    if (showServers) {
-        ServerBottomSheet(
-            language = language,
-            servers = servers,
-            selected = selected,
-            refreshing = refreshing,
-            message = catalogMessage,
-            source = catalogSource,
-            fetchedAt = catalogFetchedAt,
-            vipActive = vipActive,
-            vipChecking = vipChecking,
-            choose = { server ->
-                vm.selected.value = server
-                vm.showServers.value = false
-                if (server.isVip && !vipActive) vm.checkVipStatus()
-            },
-            refresh = { vm.refresh(force = true) },
-            checkVip = { vm.checkVipStatus() },
-        )
-    }
-}
-
-@Composable
-private fun ConnectedServerCard(server: Server) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text("🌐", style = MaterialTheme.typography.headlineSmall)
-            Text(server.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            SignalBars()
-            if (server.isVip) {
-                Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primaryContainer) {
-                    Text("VIP", modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp), color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SignalBars() {
-    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        repeat(4) { index ->
-            Surface(
-                modifier = Modifier.size(width = 4.dp, height = (6 + index * 3).dp),
-                shape = RoundedCornerShape(2.dp),
-                color = MaterialTheme.colorScheme.primary.copy(alpha = if (index < 3) 0.75f else 0.28f),
-            ) {}
         }
     }
 }

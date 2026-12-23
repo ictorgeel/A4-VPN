@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -73,20 +74,33 @@ fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(server.name, style = MaterialTheme.typography.titleMedium)
-                            Text("${server.protocol} · ${server.plan} · ${server.category}", style = MaterialTheme.typography.bodySmall)
-                            if (server.isVip && !vipActive) {
-                                Text(t("vip_locked"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
-                            } else if (!server.connectable || !server.enabled) {
-                                Text(server.validationError ?: t("unavailable"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
-                            }
+                        ) {
+                        Text(
+                            server.cardDisplayName(language),
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            ServerTierBadge(isVip = server.isVip, language = language)
+                            if (isSelected) Text(t("selected"), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
                         }
-                        if (isSelected) Text(t("selected"), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ServerTierBadge(isVip: Boolean, language: String) {
+    val background = if (isVip) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
+    val foreground = if (isVip) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    Surface(shape = RoundedCornerShape(50), color = background) {
+        Text(
+            AppStrings.text(if (isVip) "vip_badge" else "free_badge", language),
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+            color = foreground,
+            style = MaterialTheme.typography.labelSmall,
+        )
     }
 }

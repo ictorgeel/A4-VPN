@@ -17,6 +17,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -119,13 +120,14 @@ fun ServerBottomSheet(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                         shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(1.dp, borderColor),
-                    ) {
+                        ) {
                         ListItem(
-                            headlineContent = { Text(server.name) },
-                            supportingContent = { Text("${server.protocol} • ${server.plan}${if (server.isVip && !vipActive) " • ${t("vip_locked")}" else ""}") },
+                            headlineContent = { Text(server.cardDisplayName(language)) },
                             trailingContent = {
-                                if (server.id == selected?.id) Text("✓")
-                                else if (server.isVip && !vipActive) Text("VIP", color = MaterialTheme.colorScheme.error)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (server.id == selected?.id) Text("✓")
+                                    SheetTierBadge(isVip = server.isVip, language = language)
+                                }
                             },
                             modifier = Modifier.fillMaxWidth().clickable { choose(server) },
                         )
@@ -133,5 +135,19 @@ fun ServerBottomSheet(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SheetTierBadge(isVip: Boolean, language: String) {
+    val background = if (isVip) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
+    val foreground = if (isVip) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    Surface(shape = RoundedCornerShape(50), color = background) {
+        Text(
+            AppStrings.text(if (isVip) "vip_badge" else "free_badge", language),
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+            color = foreground,
+            style = MaterialTheme.typography.labelSmall,
+        )
     }
 }
