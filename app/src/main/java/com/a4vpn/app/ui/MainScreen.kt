@@ -1,6 +1,8 @@
 package com.a4vpn.app.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,12 +17,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -29,19 +29,38 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.a4vpn.app.MainViewModel
+import com.a4vpn.app.model.Server
 
-private val ConnectionPurple = Color(0xFF7357D9)
+private val HomeBackgroundTop = Color(0xFF090617)
+private val HomeBackgroundMiddle = Color(0xFF140B2D)
+private val HomeBackgroundBottom = Color(0xFF0B071C)
+private val HomeCardFill = Color(0xFF1E1938)
+private val HomeCardBorder = Color(0xFF3B3266)
+private val HomeViolet = Color(0xFF9B5CFF)
+private val HomeMagenta = Color(0xFFB64BFF)
+private val HomeCyan = Color(0xFF2BD9FF)
+private val HomeCyanLight = Color(0xFF46E5FF)
+private val HomeMint = Color(0xFF6EE7B7)
+private val HomeChart = Color(0xFF8B5CF6)
 
 @Composable
 fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
@@ -49,6 +68,7 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
     val t: (String) -> String = { AppStrings.text(it, language) }
     val connected by vm.connected.collectAsState()
     val connectedServer by vm.connectedServer.collectAsState()
+    val selectedServer by vm.selected.collectAsState()
     val connecting by vm.connecting.collectAsState()
     val duration by vm.duration.collectAsState()
     val downloadSpeed by vm.downloadSpeed.collectAsState()
@@ -62,54 +82,93 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
         else -> t("disconnected")
     }
     val statusColor = when {
-        connected -> Color(0xFF168A61)
-        connecting -> MaterialTheme.colorScheme.tertiary
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
+        connected -> HomeMint
+        connecting -> Color(0xFFF5C76A)
+        else -> Color(0xFFAAA3C5)
     }
+    val shownServer = if (connected) connectedServer ?: selectedServer else selectedServer
 
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
+        modifier.fillMaxSize()
+            .background(Brush.verticalGradient(listOf(HomeBackgroundTop, HomeBackgroundMiddle, HomeBackgroundBottom)))
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            Surface(shape = RoundedCornerShape(50), color = statusColor.copy(alpha = 0.12f)) {
-                Text(status, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = statusColor, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = if (connected) Color(0xFF12332B) else Color(0xFF211B36),
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    if (connected) Color(0xFF2B6E5B) else HomeCardBorder,
+                ),
+            ) {
+                Text(
+                    status,
+                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+                    color = statusColor,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
         }
 
-        // Signature v1.1.0 purple connect control: soft aura and dashed outer ring.
-        Box(Modifier.fillMaxWidth().height(230.dp), contentAlignment = Alignment.Center) {
-            if (connected) {
-                val countryName = connectedServer?.localizedCountry(language)
-                val countryFlag = connectedServer?.countryFlag()
-                if (countryName != null && countryFlag != null) {
-                    CountryBadge(countryFlag, countryName, Modifier.align(Alignment.TopCenter))
-                }
-            }
-            Canvas(Modifier.size(220.dp)) {
+        Box(Modifier.fillMaxWidth().height(236.dp), contentAlignment = Alignment.Center) {
+            shownServer?.let { ServerTierPill(it, language, Modifier.align(Alignment.TopCenter)) }
+
+            Canvas(Modifier.size(224.dp)) {
                 val center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
                 val radius = size.minDimension / 2f
-                drawCircle(ConnectionPurple.copy(alpha = 0.045f), radius = radius * 0.96f, center = center)
-                drawCircle(ConnectionPurple.copy(alpha = 0.07f), radius = radius * 0.82f, center = center)
-                drawCircle(ConnectionPurple.copy(alpha = 0.10f), radius = radius * 0.67f, center = center)
                 drawCircle(
-                    color = ConnectionPurple.copy(alpha = 0.56f),
+                    brush = Brush.radialGradient(
+                        colors = listOf(HomeViolet.copy(alpha = 0.19f), HomeMagenta.copy(alpha = 0.08f), Color.Transparent),
+                        center = center,
+                        radius = radius,
+                    ),
+                    radius = radius,
+                    center = center,
+                )
+                drawCircle(
+                    brush = Brush.sweepGradient(
+                        colors = listOf(HomeMagenta, HomeViolet, HomeViolet.copy(alpha = 0.8f), HomeCyan, HomeCyanLight, HomeMagenta),
+                        center = center,
+                    ),
+                    radius = radius * 0.91f,
+                    center = center,
+                    style = Stroke(width = 5.dp.toPx()),
+                )
+                drawCircle(
+                    color = HomeViolet.copy(alpha = 0.45f),
                     radius = radius * 0.98f,
                     center = center,
-                    style = Stroke(width = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 6.dp.toPx()))),
+                    style = Stroke(width = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 7.dp.toPx()))),
                 )
             }
-            Button(
-                onClick = onConnect,
-                enabled = !connecting,
-                modifier = Modifier.size(126.dp),
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(containerColor = ConnectionPurple),
-                elevation = ButtonDefaults.buttonElevation(defaultElevation = 8.dp, pressedElevation = 2.dp),
+
+            Box(
+                modifier = Modifier.size(142.dp)
+                    .background(
+                        Brush.linearGradient(listOf(HomeMagenta, HomeViolet, HomeCyan)),
+                        CircleShape,
+                    )
+                    .padding(4.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF21183B), CircleShape)
+                    .clickable(enabled = !connecting, role = Role.Button, onClick = onConnect),
+                contentAlignment = Alignment.Center,
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    if (connecting) CircularProgressIndicator(modifier = Modifier.size(34.dp), strokeWidth = 3.dp, color = Color.White)
-                    else Icon(if (connected) Icons.Default.Lock else Icons.Default.LockOpen, contentDescription = null, modifier = Modifier.size(36.dp), tint = Color.White)
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (connecting) {
+                        CircularProgressIndicator(modifier = Modifier.size(34.dp), strokeWidth = 3.dp, color = Color.White)
+                    } else {
+                        Icon(
+                            if (connected) Icons.Default.Lock else Icons.Default.LockOpen,
+                            contentDescription = null,
+                            modifier = Modifier.size(36.dp),
+                            tint = Color.White,
+                        )
+                    }
                     Text(
                         when {
                             connecting -> t("wait")
@@ -127,7 +186,8 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            colors = CardDefaults.cardColors(containerColor = HomeCardFill),
+            border = androidx.compose.foundation.BorderStroke(1.dp, HomeCardBorder),
         ) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 15.dp),
@@ -135,12 +195,18 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(t("duration"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(if (connected) duration else "00:00:00", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text(t("duration"), style = MaterialTheme.typography.labelMedium, color = Color(0xFFBDB5DA))
+                    Text(if (connected) duration else "00:00:00", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color(0xFFF2EEFF))
                 }
-                if (connected) Icon(Icons.Default.CheckCircle, contentDescription = t("connected"), tint = Color(0xFF20A66A), modifier = Modifier.size(30.dp))
-                else if (!connecting) Icon(Icons.Default.CloudOff, contentDescription = t("disconnected"), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(28.dp))
-                else CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                when {
+                    connected -> Surface(shape = CircleShape, color = Color(0xFF16A34A), modifier = Modifier.size(34.dp)) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Check, contentDescription = t("connected"), tint = Color.White, modifier = Modifier.size(21.dp))
+                        }
+                    }
+                    !connecting -> Icon(Icons.Default.CloudOff, contentDescription = t("disconnected"), tint = Color(0xFFAAA3C5), modifier = Modifier.size(28.dp))
+                    else -> CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp, color = HomeViolet)
+                }
             }
         }
 
@@ -149,39 +215,118 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
             MetricCard(t("upload_speed"), uploadSpeed, "↑", Modifier.weight(1f))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MetricCard(t("downloaded"), downloaded, modifier = Modifier.weight(1f))
-            MetricCard(t("uploaded"), uploaded, modifier = Modifier.weight(1f))
+            MetricCard(t("downloaded"), downloaded, null, Modifier.weight(1f))
+            MetricCard(t("uploaded"), uploaded, null, Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun CountryBadge(flag: String, countryName: String, modifier: Modifier = Modifier) {
-    Surface(modifier = modifier, shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant) {
-        Row(
-            Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text(flag, style = MaterialTheme.typography.labelMedium)
-            Text(countryName, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
-
-@Composable
-private fun MetricCard(label: String, value: String, arrow: String? = null, modifier: Modifier = Modifier) {
-    Card(
-        modifier,
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+private fun ServerTierPill(server: Server, language: String, modifier: Modifier = Modifier) {
+    val isVip = server.isVip
+    val country = server.localizedCountry(language) ?: server.name
+    val flag = server.countryFlag().orEmpty()
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(50),
+        color = Color(0xE6211938),
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (isVip) Color(0xFF7C4DFF) else HomeCardBorder),
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                if (arrow != null) Text(arrow, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, minLines = 2)
+        Row(
+            Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            if (flag.isNotBlank()) Text(flag, style = MaterialTheme.typography.labelMedium)
+            Text(country, color = Color(0xFFF0EBFF), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = if (isVip) Color(0xFF24183D) else Color(0xFF1A2132),
+                border = androidx.compose.foundation.BorderStroke(1.dp, if (isVip) Color(0xFF7C4DFF) else Color(0xFF3B5363)),
+            ) {
+                Text(
+                    if (isVip) tTierVip() else tTierFree(language),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    color = if (isVip) Color(0xFFC4A7FF) else Color(0xFF9EE9D0),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                )
             }
-            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         }
+    }
+}
+
+private fun tTierVip(): String = "VIP"
+private fun tTierFree(language: String): String = AppStrings.text("free_badge", language)
+
+@Composable
+private fun MetricCard(label: String, value: String, arrow: String?, modifier: Modifier = Modifier) {
+    val history = remember { mutableStateListOf<Float>() }
+    LaunchedEffect(value) {
+        parseTelemetryValue(value)?.let { sample ->
+            history.add(sample)
+            while (history.size > 18) history.removeAt(0)
+        }
+    }
+
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = HomeCardFill),
+        border = androidx.compose.foundation.BorderStroke(1.dp, HomeCardBorder),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                if (arrow != null) Text(arrow, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = HomeChart)
+                Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = Color(0xFFBDB5DA), maxLines = 2, overflow = TextOverflow.Ellipsis, minLines = 2)
+            }
+            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color(0xFFF2EEFF), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            TelemetrySparkline(history.toList(), Modifier.fillMaxWidth().height(28.dp))
+        }
+    }
+}
+
+private fun parseTelemetryValue(raw: String): Float? {
+    val match = Regex("([0-9]+(?:\\.[0-9]+)?)\\s*(B|KB|MB|GB)(?:/s)?", RegexOption.IGNORE_CASE).find(raw) ?: return null
+    val amount = match.groupValues[1].toFloatOrNull() ?: return null
+    val scale = when (match.groupValues[2].uppercase()) {
+        "KB" -> 1_024f
+        "MB" -> 1_048_576f
+        "GB" -> 1_073_741_824f
+        else -> 1f
+    }
+    return amount * scale
+}
+
+@Composable
+private fun TelemetrySparkline(samples: List<Float>, modifier: Modifier = Modifier) {
+    if (samples.size < 2) return
+    Canvas(modifier) {
+        val low = samples.minOrNull() ?: return@Canvas
+        val high = samples.maxOrNull() ?: return@Canvas
+        val span = (high - low).takeIf { it > 0f } ?: 1f
+        val points = samples.mapIndexed { index, sample ->
+            androidx.compose.ui.geometry.Offset(
+                x = size.width * index / (samples.lastIndex.coerceAtLeast(1)),
+                y = size.height - ((sample - low) / span * size.height * 0.78f + size.height * 0.1f),
+            )
+        }
+        val line = Path().apply {
+            moveTo(points.first().x, points.first().y)
+            points.drop(1).forEach { lineTo(it.x, it.y) }
+        }
+        val area = Path().apply {
+            moveTo(points.first().x, size.height)
+            lineTo(points.first().x, points.first().y)
+            points.drop(1).forEach { lineTo(it.x, it.y) }
+            lineTo(points.last().x, size.height)
+            close()
+        }
+        drawPath(
+            area,
+            brush = Brush.verticalGradient(listOf(HomeChart.copy(alpha = 0.28f), HomeChart.copy(alpha = 0.01f))),
+            style = Fill,
+        )
+        drawPath(line, color = HomeChart, style = Stroke(width = 1.7.dp.toPx()))
     }
 }
