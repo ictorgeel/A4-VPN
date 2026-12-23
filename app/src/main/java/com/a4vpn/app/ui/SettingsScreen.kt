@@ -24,6 +24,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.Button
@@ -89,7 +92,7 @@ fun SettingsScreen(
     ) {
         SettingsCard {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SettingsCardTitle(t("device_id"))
+                SettingsCardTitle(t("device_id"), Icons.Default.PhoneAndroid)
                 Text(
                     deviceId,
                     color = SettingsText,
@@ -119,7 +122,7 @@ fun SettingsScreen(
 
         SettingsCard(fill = SettingsCardAlt) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SettingsCardTitle(t("vip_status"))
+                SettingsCardTitle(t("vip_status"), Icons.Default.EmojiEvents)
                 Text(
                     t(vipStatusMessage),
                     color = if (vipActive) Color(0xFF6EE7B7) else SettingsMuted,
@@ -190,7 +193,7 @@ fun SettingsScreen(
 
         SettingsCard {
             Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                SettingsCardTitle(t("language_setting"))
+                SettingsCardTitle(t("language_setting"), Icons.Default.Language)
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     LanguagePill(
                         label = "မြန်မာ",
@@ -257,13 +260,18 @@ private fun SettingsCard(
 }
 
 @Composable
-private fun SettingsCardTitle(text: String) {
-    Text(
-        text,
-        color = SettingsText,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.SemiBold,
-    )
+private fun SettingsCardTitle(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        icon?.let {
+            Icon(it, contentDescription = null, tint = SettingsViolet, modifier = Modifier.size(19.dp))
+        }
+        Text(
+            text,
+            color = SettingsText,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
 }
 
 @Composable
@@ -271,16 +279,16 @@ private fun LanguagePill(label: String, selected: Boolean, onClick: () -> Unit) 
     Surface(
         modifier = Modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(50),
-        color = if (selected) Color(0x443D267A) else Color(0x33211B40),
-        border = BorderStroke(1.dp, if (selected) SettingsVioletBright else SettingsBorder),
+        color = if (selected) SettingsViolet else Color(0x33211B40),
+        border = if (selected) null else BorderStroke(1.dp, SettingsBorder),
     ) {
         Row(
             Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            if (selected) Text("✓", color = SettingsViolet, fontWeight = FontWeight.Bold)
-            Text(label, color = if (selected) SettingsText else SettingsMuted, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+            if (selected) Text("✓", color = Color(0xFF160D2E), fontWeight = FontWeight.Bold)
+            Text(label, color = if (selected) Color(0xFF160D2E) else SettingsMuted, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
         }
     }
 }
