@@ -143,8 +143,11 @@ private fun ServersScreen(vm: AdminViewModel, state: AdminUiState) {
             Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = vm::refresh, enabled = !state.busy) { Icon(Icons.Default.Refresh, null); Text("Load") }
-                    OutlinedButton(onClick = vm::beginAdd, enabled = state.document != null && !state.busy) { Icon(Icons.Default.Add, null); Text("Add server") }
                     Button(onClick = vm::push, enabled = state.document != null && state.sha != null && state.editingIndex == null && !state.busy) { Icon(Icons.Default.Upload, null); Text("Save & Push") }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { vm.beginAdd("Free") }, enabled = state.document != null && !state.busy) { Icon(Icons.Default.Add, null); Text("Add Free") }
+                    OutlinedButton(onClick = { vm.beginAdd("VIP") }, enabled = state.document != null && !state.busy) { Icon(Icons.Default.Add, null); Text("Add VIP") }
                 }
                 if (state.document == null) {
                     Text("Load a4_config.json from Settings first.", modifier = Modifier.padding(12.dp))

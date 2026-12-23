@@ -34,6 +34,7 @@ data class AdminUiState(
     val message: String? = null,
     val error: String? = null,
     val editingIndex: Int? = null,
+    val newServerAccessTier: String = "Free",
     val workerBaseUrl: String = DEFAULT_WORKER_API,
     val adminSecret: String = "",
     val devices: List<WorkerDevice> = emptyList(),
@@ -229,10 +230,10 @@ class AdminViewModel(app: Application) : AndroidViewModel(app) {
         }.onFailure { e -> _state.value = _state.value.copy(busy = false, error = e.message ?: "Invalid config JSON") }
     }
 
-    fun beginAdd() { _state.value = _state.value.copy(editingIndex = -1) }
+    fun beginAdd(accessTier: String = "Free") { _state.value = _state.value.copy(editingIndex = -1, newServerAccessTier = accessTier) }
     fun beginEdit(index: Int) { _state.value = _state.value.copy(editingIndex = index) }
     fun closeEditor() { _state.value = _state.value.copy(editingIndex = null) }
-    fun draftForEditor(): ServerDraft = _state.value.editingIndex?.let { if (it >= 0) _state.value.servers.getOrNull(it) else null } ?: ServerDraft()
+    fun draftForEditor(): ServerDraft = _state.value.editingIndex?.let { if (it >= 0) _state.value.servers.getOrNull(it) else ServerDraft(accessTier = _state.value.newServerAccessTier) } ?: ServerDraft()
 
     fun saveDraft(draft: ServerDraft) {
         val s = _state.value; val doc = s.document ?: return
