@@ -25,11 +25,15 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.a4vpn.app.ui.AppStrings
 import com.a4vpn.app.ui.LogScreen
@@ -65,6 +69,14 @@ private enum class AppPage { HOME, SERVERS, SETTINGS, LOGS }
 @Composable
 fun A4App(vm: MainViewModel, onConnect: () -> Unit) {
     var page by remember { mutableStateOf(AppPage.HOME) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, vm) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) vm.checkVipStatus(manual = true)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val darkTheme by vm.darkTheme.collectAsState()
     val language by vm.language.collectAsState()
     val vipActive by vm.vipActive.collectAsState()

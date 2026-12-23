@@ -7,14 +7,52 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
-      - name: Set up Android SDK
+      - name: Set up Android SDK and NDK
         uses: android-actions/setup-android@v4
         with:
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018'
       - name: Download official sing-box libbox AAR
         run: |
           mkdir -p app/libs
           curl -fL https://github.com/singbox-android/libbox/releases/download/1.14.7/libbox.aar -o app/libs/libbox.aar
-      - run: chmod +x gradlew && ./gradlew assembleDebug
+      - name: Assemble arm64 APK with R8 and resource shrinking
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+      - name: Verify version, ABI, native libraries, and report APK size
+        run: |
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$apk"
+          test -s app/build/outputs/mapping/debug/mapping.txt
+          test -f app/build/outputs/mapping/debug/resources.txt
+          aapt="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          "$aapt" dump badging "$apk" | tee /tmp/a4-badging.txt
+          grep -F "versionCode='2' versionName='1.1.0'" /tmp/a4-badging.txt
+          python3 - "$apk" <<'PY'
+          import sys, zipfile
+          path = sys.argv[1]
+          with zipfile.ZipFile(path) as z:
+              names = z.namelist()
+              libs = [n for n in names if n.startswith('lib/') and n.endswith('.so')]
+              abis = sorted({n.split('/')[1] for n in libs})
+              assert 'lib/arm64-v8a/libbox.so' in libs, 'arm64 libbox.so missing'
+              assert abis == ['arm64-v8a'], f'Unexpected native ABIs: {abis}'
+              for name in libs:
+                  info = z.getinfo(name)
+                  print(f'{name}: compressed={info.compress_size} bytes, uncompressed={info.file_size} bytes, method={info.compress_type}')
+          size = __import__('os').path.getsize(path)
+          print(f'APK_FILE={path}')
+          print(f'APK_BYTES={size}')
+          print(f'APK_DECIMAL_MB={size / 1_000_000:.6f}')
+          print(f'APK_MIB={size / 1_048_576:.6f}')
+          PY
+          readelf="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          test -x "$readelf"
+          unzip -p "$apk" lib/arm64-v8a/libbox.so > /tmp/a4-libbox.so
+          if "$readelf" --sections /tmp/a4-libbox.so | grep -qE '\.debug_[[:alnum:]_]+'; then
+            echo "Unexpected native DWARF debug sections remain in libbox.so" >&2
+            exit 1
+          fi
+          echo "Native debug-section check passed; NDK-provided LLVM readelf inspected libbox.so."
       - uses: actions/upload-artifact@v4
         with: { name: a4-debug-apk, path: app/build/outputs/apk/debug/app-debug.apk }

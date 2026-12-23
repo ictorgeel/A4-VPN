@@ -27,6 +27,8 @@ object AppStrings {
             "selected_server" -> if (my) "ရွေးထားသော ဆာဗာ" else "SELECTED SERVER"
             "choose_server" -> if (my) "ဆာဗာရွေးပါ" else "Choose a server"
             "choose_config" -> if (my) "အသုံးပြုမည့် ဖွဲ့စည်းပုံကို ရွေးပါ" else "Choose a configuration"
+            "connected_server" -> if (my) "ချိတ်ဆက်ထားသော ဆာဗာ" else "Connected server"
+            "server_region" -> if (my) "ဆာဗာဒေသ" else "Server region"
             "change" -> if (my) "ပြောင်းရန်  ›" else "CHANGE  ›"
             "select_server_title" -> if (my) "ဆာဗာ / ဖွဲ့စည်းပုံ ရွေးရန်" else "Select server / config"
             "available_servers" -> if (my) "ဆာဗာ ရရှိနိုင်သည်" else "servers available"

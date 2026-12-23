@@ -32,7 +32,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val connected = MutableStateFlow(false)
     val connecting = MutableStateFlow(false)
     val connectionError = MutableStateFlow<String?>(null)
-    val darkTheme = MutableStateFlow(preferences.getBoolean(Constants.DARK_THEME, false))
+    val darkTheme = MutableStateFlow(preferences.getBoolean(Constants.DARK_THEME, true))
     val language = MutableStateFlow(preferences.getString(Constants.LANGUAGE, "my").orEmpty().takeIf { it == "en" || it == "my" } ?: "my")
     val showServers = MutableStateFlow(false)
     val logs = LogStore.lines
