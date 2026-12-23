@@ -16,6 +16,8 @@ object Constants {
     const val SERVER_CACHE = "server_cache"
     const val SERVER_CACHE_FETCHED_AT = "server_cache_fetched_at"
     const val SELECTED_SERVER = "selected_server"
+    const val SELECTED_SERVER_TIER = "selected_server_tier"
+    const val SERVER_ACTIVE_TAB = "server_active_tab"
     const val LOGS = "a4_logs"
     const val NOTIFICATION_CHANNEL = "a4_vpn"
     const val ACTION_DISCONNECT = "com.a4vpn.app.ACTION_DISCONNECT"

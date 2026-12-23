@@ -29,6 +29,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     val servers = MutableStateFlow<List<Server>>(emptyList())
     val selected = MutableStateFlow<Server?>(null)
+    val serverTab = MutableStateFlow(preferences.getInt(Constants.SERVER_ACTIVE_TAB, 0).coerceIn(0, 1))
     val connectedServer = MutableStateFlow<Server?>(null)
     val connected = MutableStateFlow(false)
     val connecting = MutableStateFlow(false)
@@ -56,6 +57,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val vipCheckDetail = MutableStateFlow<String?>(null)
 
     private var startedAt = 0L
+    private var verifiedVipDenialPending = false
     private val vpnStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == Constants.ACTION_VPN_STATE) {
@@ -137,7 +139,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             catalogMessage.value = null
             runCatching { repository.load(force) }
                 .onSuccess { catalog ->
-                    val previousSelectionId = selected.value?.id
+                    val previousSelection = selected.value
+                    val savedSelectionId = preferences.getString(Constants.SELECTED_SERVER, "").orEmpty().trim()
+                    val targetSelectionId = previousSelection?.id ?: savedSelectionId
+                    val targetSelectionIsVip = previousSelection?.isVip
+                        ?: preferences.getString(Constants.SELECTED_SERVER_TIER, "free").equals("vip", ignoreCase = true)
                     servers.value = catalog.servers
                     catalogSource.value = catalog.source
                     catalogFetchedAt.value = catalog.fetchedAt
@@ -155,24 +161,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             ServerRepository.Source.FALLBACK -> "မူလ ဆာဗာစာရင်းကို အသုံးပြုနေပါသည်။"
                         }
                     }
-                    // Replace the selected object too. Keeping the old object here
-                    // would make a refreshed server with the same ID reconnect with
-                    // stale host, port, UUID, or protocol fields.
-                    val replacementSelection = previousSelectionId?.let { id -> servers.value.firstOrNull { it.id == id } }
-                    val selectionWasRemoved = previousSelectionId != null && replacementSelection == null
-                    if (selectionWasRemoved) {
-                        selected.value = null
-                        if (connected.value) {
-                            getApplication<Application>().startService(
-                                Intent(getApplication(), A4VpnService::class.java).setAction(Constants.ACTION_DISCONNECT),
-                            )
-                            connected.value = false
-                            connectionError.value = "ရွေးထားသော ဆာဗာကို စာရင်းမှ ဖယ်ရှားလိုက်ပါပြီ။ VPN ကို ဖြုတ်လိုက်ပါသည်။"
+                    // Restore the saved ID+tier instead of defaulting to catalog entry zero.
+                    // A missing saved entry remains remembered so a later catalog refresh can restore it.
+                    val replacementSelection = targetSelectionId.takeIf(String::isNotBlank)?.let { id ->
+                        servers.value.firstOrNull { it.id == id && it.isVip == targetSelectionIsVip }
+                    }
+                    when {
+                        verifiedVipDenialPending -> {
+                            if (!fallbackToFreeServer()) selected.value = null
                         }
-                    } else if (replacementSelection != null) {
-                        selected.value = replacementSelection
-                    } else if (previousSelectionId == null) {
-                        selected.value = servers.value.firstOrNull()
+                        replacementSelection != null -> {
+                            selected.value = replacementSelection
+                            persistServerSelection(replacementSelection)
+                        }
+                        targetSelectionId.isBlank() -> {
+                            val initialSelection = servers.value.firstOrNull()
+                            selected.value = initialSelection
+                            initialSelection?.let(::persistServerSelection)
+                        }
+                        else -> {
+                            selected.value = null
+                            if (previousSelection != null && connected.value) {
+                                getApplication<Application>().startService(
+                                    Intent(getApplication(), A4VpnService::class.java).setAction(Constants.ACTION_DISCONNECT),
+                                )
+                                connected.value = false
+                                connectionError.value = "ရွေးထားသော ဆာဗာကို စာရင်းမှ ဖယ်ရှားလိုက်ပါပြီ။ VPN ကို ဖြုတ်လိုက်ပါသည်။"
+                            }
+                        }
                     }
                 }
         .onFailure { error -> catalogMessage.value = if (language.value == "en") "Could not read server list: ${error.message ?: "unknown error"}" else "ဆာဗာစာရင်း ဖတ်၍မရပါ။ ${error.message ?: "အမည်မသိအမှား"}" }
@@ -230,6 +246,35 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun prepare(): Intent? = VpnService.prepare(getApplication())
 
+    fun selectServer(server: Server) {
+        selected.value = server
+        verifiedVipDenialPending = false
+        persistServerSelection(server)
+    }
+
+    fun setServerTab(tab: Int) {
+        val safeTab = tab.coerceIn(0, 1)
+        serverTab.value = safeTab
+        preferences.edit().putInt(Constants.SERVER_ACTIVE_TAB, safeTab).apply()
+    }
+
+    private fun persistServerSelection(server: Server) {
+        preferences.edit()
+            .putString(Constants.SELECTED_SERVER, server.id)
+            .putString(Constants.SELECTED_SERVER_TIER, if (server.isVip) "vip" else "free")
+            .apply()
+    }
+
+    private fun fallbackToFreeServer(): Boolean {
+        val freeServer = servers.value.firstOrNull { !it.isVip && it.enabled && it.connectable }
+            ?: servers.value.firstOrNull { !it.isVip }
+            ?: return false
+        verifiedVipDenialPending = false
+        selectServer(freeServer)
+        setServerTab(0)
+        return true
+    }
+
     fun setDarkTheme(enabled: Boolean) {
         darkTheme.value = enabled
         preferences.edit().putBoolean(Constants.DARK_THEME, enabled).apply()
@@ -275,7 +320,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     result.status == "not_found" -> "vip_not_found"
                     else -> "vip_inactive"
                 }
-                if (result.active) clearVipConnectionError()
+                if (result.active) {
+                    verifiedVipDenialPending = false
+                    clearVipConnectionError()
+                } else if (isExplicitVipDenial(result)) {
+                    val savedTierIsVip = preferences.getString(Constants.SELECTED_SERVER_TIER, "free").equals("vip", ignoreCase = true)
+                    if (selected.value?.isVip == true || (selected.value == null && savedTierIsVip)) {
+                        verifiedVipDenialPending = true
+                        fallbackToFreeServer()
+                    }
+                }
                 vipCheckDetail.value = null
             } catch (error: Exception) {
                 val cached = vipRepository.activeCachedStatus(deviceId)
@@ -300,6 +354,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         getApplication<Application>().contentResolver,
         Settings.Secure.ANDROID_ID,
     ).orEmpty().trim().lowercase(Locale.ROOT)
+
+    private fun isExplicitVipDenial(status: VipEntitlement): Boolean {
+        if (status.active) return false
+        val normalizedStatus = status.status.trim().lowercase(Locale.ROOT)
+        return normalizedStatus in setOf("expired", "revoked", "not_found", "inactive") ||
+            (status.expiresAtMillis > 0L && status.expiresAtMillis <= System.currentTimeMillis())
+    }
 
     private fun applyVipStatus(status: VipEntitlement) {
         vipActive.value = status.active
