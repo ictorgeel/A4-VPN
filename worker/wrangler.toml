@@ -1,0 +1,10 @@
+name = "a4-vip-api"
+main = "worker-deploy.js"
+compatibility_date = "2026-12-23"
+workers_dev = true
+account_id = "ef8eff26b96da08611a4845b0038a66d"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tza-vip-db"
+database_id = "ff2f9a62-2cd3-4d40-9d45-e92401516b83"
