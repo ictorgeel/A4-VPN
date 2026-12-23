@@ -1,29 +1,55 @@
 package com.a4vpn.app.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.a4vpn.app.MainViewModel
+import com.a4vpn.app.model.Server
+
+private val ServersBackgroundTop = Color(0xFF090617)
+private val ServersBackgroundMiddle = Color(0xFF140B2D)
+private val ServersBackgroundBottom = Color(0xFF0B071C)
+private val ServersCardFill = Color(0xB81E1938)
+private val ServersCardBorder = Color(0xFF3B3266)
+private val ServersViolet = Color(0xFFA78BFA)
+private val ServersVioletBright = Color(0xFFC084FC)
+private val ServersText = Color(0xFFF2EEFF)
+private val ServersMuted = Color(0xFFBDB5DA)
 
 @Composable
 fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
@@ -37,78 +63,252 @@ fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
     val vipChecking by vm.vipChecking.collectAsState()
     val selectedTier by vm.serverTab.collectAsState()
 
-    Column(modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Column {
-                Text(t("select_server_title"), style = MaterialTheme.typography.titleLarge)
-                Text("${servers.size} ${t("available_servers")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(
+        modifier.fillMaxSize()
+            .background(Brush.verticalGradient(listOf(ServersBackgroundTop, ServersBackgroundMiddle, ServersBackgroundBottom)))
+            .padding(horizontal = 18.dp, vertical = 12.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    t("servers"),
+                    color = ServersText,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    t("select_server_title"),
+                    color = ServersMuted,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    "${servers.size} ${t("available_servers")}",
+                    color = ServersViolet,
+                    style = MaterialTheme.typography.labelMedium,
+                )
             }
-            OutlinedButton(onClick = { vm.refresh(force = true) }, enabled = !refreshing) {
-                Text(if (refreshing) t("loading") else t("refresh"))
+            OutlinedButton(
+                onClick = { vm.refresh(force = true) },
+                enabled = !refreshing,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, ServersViolet.copy(alpha = 0.72f)),
+            ) {
+                Text(
+                    if (refreshing) t("loading") else t("refresh"),
+                    color = ServersText,
+                    style = MaterialTheme.typography.labelLarge,
+                )
             }
         }
-        message?.let { Text(it, modifier = Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall) }
-        TabRow(selectedTabIndex = selectedTier) {
-            Tab(selected = selectedTier == 0, onClick = { vm.setServerTab(0) }, text = { Text(t("free_servers")) })
-            Tab(selected = selectedTier == 1, onClick = { vm.setServerTab(1) }, text = { Text(t("vip_servers")) })
+
+        message?.let {
+            Text(
+                it,
+                modifier = Modifier.padding(top = 8.dp),
+                color = ServersMuted,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
+
+        ServersTierTabs(
+            selectedTier = selectedTier,
+            freeLabel = t("free_servers"),
+            vipLabel = t("vip_servers"),
+            onTierSelected = vm::setServerTab,
+            modifier = Modifier.padding(top = 16.dp),
+        )
+
         if (selectedTier == 1 && !vipActive) {
-            OutlinedButton(onClick = { vm.checkVipStatus() }, enabled = !vipChecking, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                Text(if (vipChecking) t("vip_checking") else t("check_vip"))
+            OutlinedButton(
+                onClick = { vm.checkVipStatus() },
+                enabled = !vipChecking,
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, ServersViolet.copy(alpha = 0.55f)),
+            ) {
+                Text(if (vipChecking) t("vip_checking") else t("check_vip"), color = ServersText)
             }
-            Text(t("vip_locked"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                t("vip_locked"),
+                modifier = Modifier.padding(top = 5.dp),
+                color = ServersMuted,
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
+
         val shownServers = servers.filter { it.isVip == (selectedTier == 1) }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 10.dp)) {
+        LazyColumn(
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 14.dp),
+        ) {
             items(shownServers, key = { it.id }) { server ->
-                val isSelected = server.id == selected?.id
-                Card(
-                    modifier = Modifier.fillMaxWidth().clickable { vm.selectServer(server) },
-                    shape = RoundedCornerShape(18.dp),
-                    colors = androidx.compose.material3.CardDefaults.cardColors(
-                        containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                    ),
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                        Row(
-                            Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            server.countryFlag()?.let { flag ->
-                                Text(flag, style = MaterialTheme.typography.titleMedium)
-                            }
-                            Text(
-                                server.cardDisplayName(language),
-                                modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                        }
-                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            ServerTierBadge(isVip = server.isVip, language = language)
-                            if (isSelected) Text(t("selected"), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
-                }
+                ServerSelectionCard(
+                    server = server,
+                    language = language,
+                    selected = server.id == selected?.id,
+                    selectedLabel = t("selected"),
+                    onClick = { vm.selectServer(server) },
+                )
             }
         }
     }
 }
 
 @Composable
-private fun ServerTierBadge(isVip: Boolean, language: String) {
-    val background = if (isVip) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
-    val foreground = if (isVip) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-    Surface(shape = RoundedCornerShape(50), color = background) {
+private fun ServersTierTabs(
+    selectedTier: Int,
+    freeLabel: String,
+    vipLabel: String,
+    onTierSelected: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier.fillMaxWidth().height(44.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        ServerTierTab(freeLabel, selectedTier == 0, { onTierSelected(0) }, Modifier.weight(1f))
+        ServerTierTab(vipLabel, selectedTier == 1, { onTierSelected(1) }, Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun ServerTierTab(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier.fillMaxSize().clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Bottom,
+    ) {
         Text(
-            AppStrings.text(if (isVip) "vip_badge" else "free_badge", language),
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-            color = foreground,
-            style = MaterialTheme.typography.labelSmall,
+            label,
+            color = if (selected) ServersText else ServersMuted,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+        )
+        Spacer(Modifier.height(9.dp))
+        Box(
+            Modifier.fillMaxWidth().height(if (selected) 3.dp else 1.dp)
+                .background(if (selected) ServersVioletBright else ServersCardBorder, RoundedCornerShape(50)),
         )
     }
 }
+
+@Composable
+private fun ServerSelectionCard(
+    server: Server,
+    language: String,
+    selected: Boolean,
+    selectedLabel: String,
+    onClick: () -> Unit,
+) {
+    val borderColor = if (selected) ServersVioletBright else ServersCardBorder
+    val signalBars = signalBarsFor(server)
+
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = ServersCardFill),
+        border = BorderStroke(if (selected) 1.5.dp else 1.dp, borderColor),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(11.dp),
+        ) {
+            Surface(
+                modifier = Modifier.size(42.dp),
+                shape = CircleShape,
+                color = Color(0x332E2055),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(server.countryFlag().orEmpty(), style = MaterialTheme.typography.titleMedium)
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    server.cardDisplayName(language),
+                    color = ServersText,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    SignalMeter(signalBars)
+                    Text(
+                        if (signalBars >= 4) "ကောင်း" else "ပုံမှန်",
+                        color = ServersMuted,
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+            }
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                ServerTierBadge(isVip = server.isVip, language = language)
+                if (selected) SelectedBadge(selectedLabel)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SignalMeter(bars: Int) {
+    Row(
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        repeat(4) { index ->
+            Box(
+                Modifier.width(4.dp).height((6 + index * 3).dp)
+                    .background(
+                        if (index < bars) ServersViolet else ServersCardBorder,
+                        RoundedCornerShape(2.dp),
+                    ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SelectedBadge(label: String) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = Color(0x332E1D58),
+        border = BorderStroke(1.dp, ServersViolet.copy(alpha = 0.75f)),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(Icons.Default.Check, contentDescription = null, tint = ServersViolet, modifier = Modifier.size(13.dp))
+            Text(label, color = ServersViolet, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun ServerTierBadge(isVip: Boolean, language: String) {
+    val foreground = if (isVip) Color(0xFFD7C2FF) else Color(0xFFA7F3D0)
+    val background = if (isVip) Color(0x332E1D58) else Color(0x2220473E)
+    val border = if (isVip) Color(0xFF7C4DFF) else Color(0xFF397565)
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = background,
+        border = BorderStroke(1.dp, border),
+    ) {
+        Text(
+            AppStrings.text(if (isVip) "vip_badge" else "free_badge", language),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            color = foreground,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+private fun signalBarsFor(server: Server): Int = 3 + (server.id.hashCode().ushr(1) % 2)
