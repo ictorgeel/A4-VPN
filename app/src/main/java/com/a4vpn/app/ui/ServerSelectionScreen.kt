@@ -66,6 +66,14 @@ private val ServersViolet = Color(0xFFA78BFA)
 private val ServersVioletBright = Color(0xFFC084FC)
 private val ServersText = Color(0xFFF2EEFF)
 private val ServersMuted = Color(0xFFBDB5DA)
+private val ServersLightBackgroundTop = Color(0xFFF1EFF8)
+private val ServersLightBackgroundMiddle = Color(0xFFECEAF4)
+private val ServersLightBackgroundBottom = Color(0xFFE7E5F0)
+private val ServersLightCardFill = Color(0xFFF8F7FC)
+private val ServersLightCardBorder = Color(0xFFD4CEE2)
+private val ServersLightText = Color(0xFF29243A)
+private val ServersLightMuted = Color(0xFF625A72)
+private val ServersLightViolet = Color(0xFF7654C7)
 
 @Composable
 fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
@@ -78,6 +86,7 @@ fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
     val vipActive by vm.vipActive.collectAsState()
     val vipChecking by vm.vipChecking.collectAsState()
     val selectedTier by vm.serverTab.collectAsState()
+    val darkTheme by vm.darkTheme.collectAsState()
     val latencyMs = remember { mutableStateMapOf<String, Long>() }
     val connected by vm.connected.collectAsState()
     val connecting by vm.connecting.collectAsState()
@@ -88,13 +97,21 @@ fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
     } else {
         "Disconnect VPN before switching servers."
     }
+    val backgroundColors = if (darkTheme) {
+        listOf(ServersBackgroundTop, ServersBackgroundMiddle, ServersBackgroundBottom)
+    } else {
+        listOf(ServersLightBackgroundTop, ServersLightBackgroundMiddle, ServersLightBackgroundBottom)
+    }
+    val primaryText = if (darkTheme) ServersText else ServersLightText
+    val mutedText = if (darkTheme) ServersMuted else ServersLightMuted
+    val violet = if (darkTheme) ServersViolet else ServersLightViolet
     LaunchedEffect(vpnBusy) {
         if (!vpnBusy) blockedMessage = null
     }
 
     Column(
         modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(ServersBackgroundTop, ServersBackgroundMiddle, ServersBackgroundBottom)))
+            .background(Brush.verticalGradient(backgroundColors))
             .padding(horizontal = 18.dp, vertical = 12.dp),
     ) {
         Row(
@@ -105,18 +122,18 @@ fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     t("servers"),
-                    color = ServersText,
+                    color = primaryText,
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
                     t("select_server_title"),
-                    color = ServersMuted,
+                    color = mutedText,
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(
                     "${servers.size} ${t("available_servers")}",
-                    color = ServersViolet,
+                    color = violet,
                     style = MaterialTheme.typography.labelMedium,
                 )
             }
@@ -128,7 +145,7 @@ fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
             ) {
                 Text(
                     if (refreshing) t("loading") else t("refresh"),
-                    color = ServersText,
+                    color = primaryText,
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
@@ -136,13 +153,14 @@ fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
 
         message?.let { catalogMessage ->
             Text(
-                if (language == "en" && catalogMessage.contains("သိမ်းထားသောစာရင်း") && catalogMessage.contains("အသုံးပြုနေပါသည်")) {
-                    "Using cached server list."
-                } else {
-                    catalogMessage
+                when {
+                    language == "en" && catalogMessage.contains("ဆာဗာစာရင်း အသစ်ရပါပြီ။") -> "Server list refreshed."
+                    language == "my" && catalogMessage.contains("ဆာဗာစာရင်း အသစ်ရပါပြီ။") -> "ဆာဗာစာရင်း အသစ်ရပါပြီ။"
+                    language == "en" && catalogMessage.contains("သိမ်းထားသောစာရင်း") && catalogMessage.contains("အသုံးပြုနေပါသည်") -> "Using cached server list."
+                    else -> catalogMessage
                 },
                 modifier = Modifier.padding(top = 8.dp),
-                color = ServersMuted,
+                color = mutedText,
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -160,6 +178,7 @@ fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
                     vm.setServerTab(tier)
                 }
             },
+            darkTheme = darkTheme,
             modifier = Modifier.padding(top = 16.dp),
         )
 
@@ -167,7 +186,7 @@ fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
             Text(
                 messageText,
                 modifier = Modifier.padding(top = 8.dp),
-                color = ServersVioletBright,
+                color = if (darkTheme) ServersVioletBright else violet,
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -178,14 +197,14 @@ fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
                 enabled = !vipChecking,
                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                 shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, ServersViolet.copy(alpha = 0.55f)),
+                border = BorderStroke(1.dp, violet.copy(alpha = 0.55f)),
             ) {
-                Text(if (vipChecking) t("vip_checking") else t("check_vip"), color = ServersText)
+                Text(if (vipChecking) t("vip_checking") else t("check_vip"), color = primaryText)
             }
             Text(
                 t("vip_locked"),
                 modifier = Modifier.padding(top = 5.dp),
-                color = ServersMuted,
+                color = mutedText,
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -216,6 +235,7 @@ fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
                     selected = server.id == selected?.id,
                     vipLocked = server.isVip && !vipActive,
                     latency = latencyMs[server.id],
+                    darkTheme = darkTheme,
                     selectedLabel = t("selected"),
                     onClick = {
                         if (vpnBusy && server.id != selected?.id) {
@@ -236,19 +256,20 @@ private fun ServersTierTabs(
     freeLabel: String,
     vipLabel: String,
     onTierSelected: (Int) -> Unit,
+    darkTheme: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Row(
         modifier.fillMaxWidth().height(44.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        ServerTierTab(freeLabel, selectedTier == 0, { onTierSelected(0) }, Modifier.weight(1f))
-        ServerTierTab(vipLabel, selectedTier == 1, { onTierSelected(1) }, Modifier.weight(1f))
+        ServerTierTab(freeLabel, selectedTier == 0, { onTierSelected(0) }, darkTheme, Modifier.weight(1f))
+        ServerTierTab(vipLabel, selectedTier == 1, { onTierSelected(1) }, darkTheme, Modifier.weight(1f))
     }
 }
 
 @Composable
-private fun ServerTierTab(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun ServerTierTab(label: String, selected: Boolean, onClick: () -> Unit, darkTheme: Boolean, modifier: Modifier = Modifier) {
     Column(
         modifier.fillMaxSize().clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -256,7 +277,9 @@ private fun ServerTierTab(label: String, selected: Boolean, onClick: () -> Unit,
     ) {
         Text(
             label,
-            color = if (selected) ServersText else ServersMuted,
+            color = if (selected) {
+                if (darkTheme) ServersText else ServersLightText
+            } else if (darkTheme) ServersMuted else ServersLightMuted,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
         )
@@ -275,17 +298,22 @@ private fun ServerSelectionCard(
     selected: Boolean,
     vipLocked: Boolean,
     latency: Long?,
+    darkTheme: Boolean,
     selectedLabel: String,
     onClick: () -> Unit,
 ) {
     val borderColor = if (selected) ServersVioletBright else ServersCardBorder
     val signalBars = signalBarsFor(server)
+    val cardFill = if (darkTheme) ServersCardFill else ServersLightCardFill
+    val cardBorder = if (darkTheme) borderColor else ServersLightCardBorder
+    val primaryText = if (darkTheme) ServersText else ServersLightText
+    val mutedText = if (darkTheme) ServersMuted else ServersLightMuted
 
     Card(
         modifier = Modifier.fillMaxWidth().alpha(if (vipLocked) 0.72f else 1f).clickable(enabled = !vipLocked, onClick = onClick),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = ServersCardFill),
-        border = BorderStroke(if (selected) 1.5.dp else 1.dp, borderColor),
+        colors = CardDefaults.cardColors(containerColor = cardFill),
+        border = BorderStroke(if (selected) 1.5.dp else 1.dp, cardBorder),
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 13.dp),
@@ -304,7 +332,7 @@ private fun ServerSelectionCard(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     server.cardDisplayName(language),
-                    color = ServersText,
+                    color = primaryText,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -314,7 +342,7 @@ private fun ServerSelectionCard(
                     SignalMeter(signalBars)
                     Text(
                         "${latency ?: "--"} ms",
-                        color = ServersMuted,
+                        color = mutedText,
                         style = MaterialTheme.typography.labelSmall,
                     )
                 }

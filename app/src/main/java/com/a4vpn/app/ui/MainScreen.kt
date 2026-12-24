@@ -62,6 +62,14 @@ private val HomeCyan = Color(0xFF2BD9FF)
 private val HomeCyanLight = Color(0xFF46E5FF)
 private val HomeMint = Color(0xFF6EE7B7)
 private val HomeChart = Color(0xFF8B5CF6)
+private val HomeLightBackgroundTop = Color(0xFFF1EFF8)
+private val HomeLightBackgroundMiddle = Color(0xFFECEAF4)
+private val HomeLightBackgroundBottom = Color(0xFFE7E5F0)
+private val HomeLightCardFill = Color(0xFFF8F7FC)
+private val HomeLightCardBorder = Color(0xFFD4CEE2)
+private val HomeLightText = Color(0xFF29243A)
+private val HomeLightMuted = Color(0xFF625A72)
+private val HomeLightViolet = Color(0xFF7654C7)
 
 @Composable
 fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
@@ -76,6 +84,16 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
     val uploadSpeed by vm.uploadSpeed.collectAsState()
     val downloaded by vm.downloaded.collectAsState()
     val uploaded by vm.uploaded.collectAsState()
+    val darkTheme by vm.darkTheme.collectAsState()
+    val backgroundColors = if (darkTheme) {
+        listOf(HomeBackgroundTop, HomeBackgroundMiddle, HomeBackgroundBottom)
+    } else {
+        listOf(HomeLightBackgroundTop, HomeLightBackgroundMiddle, HomeLightBackgroundBottom)
+    }
+    val cardFill = if (darkTheme) HomeCardFill else HomeLightCardFill
+    val cardBorder = if (darkTheme) HomeCardBorder else HomeLightCardBorder
+    val primaryText = if (darkTheme) Color(0xFFF2EEFF) else HomeLightText
+    val mutedText = if (darkTheme) Color(0xFFBDB5DA) else HomeLightMuted
 
     val status = when {
         connected -> t("connected")
@@ -91,7 +109,7 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
 
     Column(
         modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(HomeBackgroundTop, HomeBackgroundMiddle, HomeBackgroundBottom)))
+            .background(Brush.verticalGradient(backgroundColors))
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -102,16 +120,18 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (shownServer != null) {
-                ServerTierPill(shownServer, language, Modifier.weight(1f))
+                ServerTierPill(shownServer, language, darkTheme, Modifier.weight(1f))
             } else {
                 Spacer(Modifier.weight(1f))
             }
             Surface(
                 shape = RoundedCornerShape(50),
-                color = if (connected) Color(0xFF12332B) else Color(0xFF211B36),
+                color = if (connected) {
+                    if (darkTheme) Color(0xFF12332B) else Color(0xFFDDF3EA)
+                } else if (darkTheme) Color(0xFF211B36) else Color(0xFFE4E1EE),
                 border = androidx.compose.foundation.BorderStroke(
                     1.dp,
-                    if (connected) Color(0xFF2B6E5B) else HomeCardBorder,
+                    if (connected) Color(0xFF2B6E5B) else cardBorder,
                 ),
             ) {
                 Text(
@@ -164,7 +184,7 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
                     )
                     .padding(4.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF21183B), CircleShape)
+                    .background(if (darkTheme) Color(0xFF21183B) else Color(0xFFF8F7FC), CircleShape)
                     .clickable(enabled = !connecting, role = Role.Button, onClick = onConnect),
                 contentAlignment = Alignment.Center,
             ) {
@@ -196,8 +216,8 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = HomeCardFill),
-            border = androidx.compose.foundation.BorderStroke(1.dp, HomeCardBorder),
+            colors = CardDefaults.cardColors(containerColor = cardFill),
+            border = androidx.compose.foundation.BorderStroke(1.dp, cardBorder),
         ) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 15.dp),
@@ -205,8 +225,8 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(t("duration"), style = MaterialTheme.typography.labelMedium, color = Color(0xFFBDB5DA))
-                    Text(if (connected) duration else "00:00:00", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color(0xFFF2EEFF))
+                    Text(t("duration"), style = MaterialTheme.typography.labelMedium, color = mutedText)
+                    Text(if (connected) duration else "00:00:00", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = primaryText)
                 }
                 when {
                     connected -> Surface(shape = CircleShape, color = Color(0xFF16A34A), modifier = Modifier.size(34.dp)) {
@@ -221,26 +241,26 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MetricCard(t("download_speed"), downloadSpeed, "↓", Modifier.weight(1f))
-            MetricCard(t("upload_speed"), uploadSpeed, "↑", Modifier.weight(1f))
+            MetricCard(t("download_speed"), downloadSpeed, "↓", darkTheme, Modifier.weight(1f))
+            MetricCard(t("upload_speed"), uploadSpeed, "↑", darkTheme, Modifier.weight(1f))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MetricCard(t("downloaded"), downloaded, null, Modifier.weight(1f))
-            MetricCard(t("uploaded"), uploaded, null, Modifier.weight(1f))
+            MetricCard(t("downloaded"), downloaded, null, darkTheme, Modifier.weight(1f))
+            MetricCard(t("uploaded"), uploaded, null, darkTheme, Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun ServerTierPill(server: Server, language: String, modifier: Modifier = Modifier) {
+private fun ServerTierPill(server: Server, language: String, darkTheme: Boolean, modifier: Modifier = Modifier) {
     val isVip = server.isVip
     val country = server.localizedCountry(language) ?: server.name
     val flag = server.countryFlag().orEmpty()
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(50),
-        color = Color(0xE6211938),
-        border = androidx.compose.foundation.BorderStroke(1.dp, if (isVip) Color(0xFF7C4DFF) else HomeCardBorder),
+        color = if (darkTheme) Color(0xE6211938) else HomeLightCardFill,
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (isVip) Color(0xFF7C4DFF) else if (darkTheme) HomeCardBorder else HomeLightCardBorder),
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 8.dp),
@@ -251,15 +271,19 @@ private fun ServerTierPill(server: Server, language: String, modifier: Modifier 
             Text(
                 country,
                 modifier = Modifier.weight(1f),
-                color = Color(0xFFF0EBFF),
+                color = if (darkTheme) Color(0xFFF0EBFF) else HomeLightText,
                 style = MaterialTheme.typography.labelMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Surface(
                 shape = RoundedCornerShape(50),
-                color = if (isVip) Color(0xFF24183D) else Color(0xFF1A2132),
-                border = androidx.compose.foundation.BorderStroke(1.dp, if (isVip) Color(0xFF7C4DFF) else Color(0xFF3B5363)),
+                    color = if (darkTheme) {
+                        if (isVip) Color(0xFF24183D) else Color(0xFF1A2132)
+                    } else {
+                        if (isVip) Color(0xFFE9E0FA) else Color(0xFFE2EEE9)
+                    },
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isVip) Color(0xFF7C4DFF) else if (darkTheme) Color(0xFF3B5363) else Color(0xFF9DB8AA)),
             ) {
                 Text(
                     if (isVip) tTierVip() else tTierFree(language),
@@ -277,8 +301,12 @@ private fun tTierVip(): String = "VIP"
 private fun tTierFree(language: String): String = AppStrings.text("free_badge", language)
 
 @Composable
-private fun MetricCard(label: String, value: String, arrow: String?, modifier: Modifier = Modifier) {
+private fun MetricCard(label: String, value: String, arrow: String?, darkTheme: Boolean, modifier: Modifier = Modifier) {
     val history = remember { mutableStateListOf<Float>() }
+    val cardFill = if (darkTheme) HomeCardFill else HomeLightCardFill
+    val cardBorder = if (darkTheme) HomeCardBorder else HomeLightCardBorder
+    val primaryText = if (darkTheme) Color(0xFFF2EEFF) else HomeLightText
+    val mutedText = if (darkTheme) Color(0xFFBDB5DA) else HomeLightMuted
     LaunchedEffect(value) {
         parseTelemetryValue(value)?.let { sample ->
             history.add(sample)
@@ -289,15 +317,15 @@ private fun MetricCard(label: String, value: String, arrow: String?, modifier: M
     Card(
         modifier = modifier,
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = HomeCardFill),
-        border = androidx.compose.foundation.BorderStroke(1.dp, HomeCardBorder),
+            colors = CardDefaults.cardColors(containerColor = cardFill),
+            border = androidx.compose.foundation.BorderStroke(1.dp, cardBorder),
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 if (arrow != null) Text(arrow, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = HomeChart)
-                Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = Color(0xFFBDB5DA), maxLines = 2, overflow = TextOverflow.Ellipsis, minLines = 2)
+                Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = mutedText, maxLines = 2, overflow = TextOverflow.Ellipsis, minLines = 2)
             }
-            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color(0xFFF2EEFF), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = primaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
             TelemetrySparkline(history.toList(), Modifier.fillMaxWidth().height(28.dp))
         }
     }
