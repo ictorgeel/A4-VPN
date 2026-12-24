@@ -1,5 +1,6 @@
 package com.a4vpn.app.ui
 
+import androidx.compose.foundation.alpha
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,6 +21,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -28,8 +31,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -39,6 +45,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.a4vpn.app.MainViewModel
 import com.a4vpn.app.model.Server
+import java.net.InetSocketAddress
+import java.net.Socket
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 
 private val ServersBackgroundTop = Color(0xFF090617)
 private val ServersBackgroundMiddle = Color(0xFF140B2D)
@@ -61,6 +76,7 @@ fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
     val vipActive by vm.vipActive.collectAsState()
     val vipChecking by vm.vipChecking.collectAsState()
     val selectedTier by vm.serverTab.collectAsState()
+    val latencyMs = remember { mutableStateMapOf<String, Long>() }
 
     Column(
         modifier.fillMaxSize()
@@ -146,6 +162,20 @@ fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
         }
 
         val shownServers = servers.filter { it.isVip == (selectedTier == 1) }
+        val visibleServerIds = shownServers.map { it.id }
+        LaunchedEffect(visibleServerIds) {
+            latencyMs.clear()
+            val semaphore = Semaphore(4)
+            coroutineScope {
+                shownServers.map { server ->
+                    async(Dispatchers.IO) {
+                        semaphore.withPermit { server to measureLatencyMs(server) }
+                    }
+                }.awaitAll().forEach { (server, measuredMs) ->
+                    measuredMs?.let { latencyMs[server.id] = it }
+                }
+            }
+        }
         LazyColumn(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 14.dp),
@@ -155,6 +185,8 @@ fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
                     server = server,
                     language = language,
                     selected = server.id == selected?.id,
+                    vipLocked = server.isVip && !vipActive,
+                    latency = latencyMs[server.id],
                     selectedLabel = t("selected"),
                     onClick = { vm.selectServer(server) },
                 )
@@ -206,6 +238,8 @@ private fun ServerSelectionCard(
     server: Server,
     language: String,
     selected: Boolean,
+    vipLocked: Boolean,
+    latency: Long?,
     selectedLabel: String,
     onClick: () -> Unit,
 ) {
@@ -213,7 +247,7 @@ private fun ServerSelectionCard(
     val signalBars = signalBarsFor(server)
 
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().alpha(if (vipLocked) 0.72f else 1f).clickable(enabled = !vipLocked, onClick = onClick),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = ServersCardFill),
         border = BorderStroke(if (selected) 1.5.dp else 1.dp, borderColor),
@@ -244,7 +278,7 @@ private fun ServerSelectionCard(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     SignalMeter(signalBars)
                     Text(
-                        "-- ms",
+                        "${latency ?: "--"} ms",
                         color = ServersMuted,
                         style = MaterialTheme.typography.labelSmall,
                     )
@@ -252,6 +286,7 @@ private fun ServerSelectionCard(
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 ServerTierBadge(isVip = server.isVip, language = language)
+                if (server.isVip) VipAccessIndicator(locked = vipLocked)
                 if (selected) SelectedBadge(selectedLabel)
             }
         }
@@ -311,6 +346,49 @@ private fun ServerTierBadge(isVip: Boolean, language: String) {
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
         )
+    }
+}
+
+@Composable
+private fun VipAccessIndicator(locked: Boolean) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = Color(0x222E2055),
+        border = BorderStroke(1.dp, ServersViolet.copy(alpha = 0.55f)),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(
+                if (locked) Icons.Default.Lock else Icons.Default.LockOpen,
+                contentDescription = null,
+                tint = ServersViolet,
+                modifier = Modifier.size(13.dp),
+            )
+            Text(
+                if (locked) "Locked" else "Active",
+                color = ServersViolet,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+}
+
+private suspend fun measureLatencyMs(server: Server): Long? = withContext(Dispatchers.IO) {
+    val host = server.outbound.optString("server").trim()
+    val port = server.outbound.optInt("server_port", 0)
+    if (host.isBlank() || port !in 1..65535) return@withContext null
+    try {
+        Socket().use { socket ->
+            val startedAt = System.nanoTime()
+            socket.connect(InetSocketAddress(host, port), 2500)
+            ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(1L)
+        }
+    } catch (_: Exception) {
+        null
     }
 }
 
