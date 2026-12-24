@@ -104,9 +104,13 @@ fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
             }
         }
 
-        message?.let {
+        message?.let { catalogMessage ->
             Text(
-                it,
+                if (language == "en" && catalogMessage.contains("သိမ်းထားသောစာရင်း") && catalogMessage.contains("အသုံးပြုနေပါသည်")) {
+                    "Using cached server list."
+                } else {
+                    catalogMessage
+                },
                 modifier = Modifier.padding(top = 8.dp),
                 color = ServersMuted,
                 style = MaterialTheme.typography.bodySmall,
@@ -240,7 +244,7 @@ private fun ServerSelectionCard(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     SignalMeter(signalBars)
                     Text(
-                        if (signalBars >= 4) "ကောင်း" else "ပုံမှန်",
+                        "-- ms",
                         color = ServersMuted,
                         style = MaterialTheme.typography.labelSmall,
                     )

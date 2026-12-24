@@ -193,7 +193,7 @@ fun SettingsScreen(
 
         SettingsCard {
             Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                SettingsCardTitle(t("language_setting"), Icons.Default.Language)
+                SettingsCardTitle(if (language == "en") "Language" else t("language_setting"), Icons.Default.Language)
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     LanguagePill(
                         label = "မြန်မာ",
