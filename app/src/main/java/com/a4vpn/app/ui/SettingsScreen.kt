@@ -107,9 +107,9 @@ fun SettingsScreen(
             .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        SettingsCard {
+        SettingsCard(darkTheme = darkTheme) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SettingsCardTitle(t("device_id"), Icons.Default.PhoneAndroid)
+                SettingsCardTitle(t("device_id"), Icons.Default.PhoneAndroid, darkTheme)
                 Text(
                     deviceId,
                     color = settingsText,
@@ -137,9 +137,9 @@ fun SettingsScreen(
             }
         }
 
-        SettingsCard(fill = settingsCardAlt) {
+        SettingsCard(fill = settingsCardAlt, darkTheme = darkTheme) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SettingsCardTitle(t("vip_status"), Icons.Default.EmojiEvents)
+                SettingsCardTitle(t("vip_status"), Icons.Default.EmojiEvents, darkTheme)
                 Text(
                     t(vipStatusMessage),
                     color = if (vipActive) Color(0xFF159A68) else settingsMuted,
@@ -180,13 +180,13 @@ fun SettingsScreen(
             }
         }
 
-        SettingsCard {
+        SettingsCard(darkTheme = darkTheme) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    SettingsCardTitle(t("appearance"))
+                    SettingsCardTitle(t("appearance"), darkTheme = darkTheme)
                     Text(
                         if (darkTheme) t("dark_mode") else t("light_mode"),
                         color = settingsMuted,
@@ -208,25 +208,27 @@ fun SettingsScreen(
             }
         }
 
-        SettingsCard {
+        SettingsCard(darkTheme = darkTheme) {
             Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                SettingsCardTitle(if (language == "en") "Language" else t("language_setting"), Icons.Default.Language)
+                SettingsCardTitle(if (language == "en") "Language" else t("language_setting"), Icons.Default.Language, darkTheme)
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     LanguagePill(
                         label = "မြန်မာ",
                         selected = language == "my",
+                        darkTheme = darkTheme,
                         onClick = { onLanguageChanged("my") },
                     )
                     LanguagePill(
                         label = "English",
                         selected = language == "en",
+                        darkTheme = darkTheme,
                         onClick = { onLanguageChanged("en") },
                     )
                 }
             }
         }
 
-        SettingsCard(modifier = Modifier.clickable { openTelegram(context) }) {
+        SettingsCard(modifier = Modifier.clickable { openTelegram(context) }, darkTheme = darkTheme) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -245,7 +247,7 @@ fun SettingsScreen(
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    SettingsCardTitle(t("contact"))
+                    SettingsCardTitle(t("contact"), darkTheme = darkTheme)
                     Text(
                         t("contact_telegram"),
                         color = settingsMuted,
@@ -264,9 +266,10 @@ fun SettingsScreen(
 private fun SettingsCard(
     modifier: Modifier = Modifier,
     fill: Color? = null,
+    darkTheme: Boolean,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val lightMode = MaterialTheme.colorScheme.isLight
+    val lightMode = !darkTheme
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
@@ -278,8 +281,12 @@ private fun SettingsCard(
 }
 
 @Composable
-private fun SettingsCardTitle(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null) {
-    val lightMode = MaterialTheme.colorScheme.isLight
+private fun SettingsCardTitle(
+    text: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    darkTheme: Boolean,
+) {
+    val lightMode = !darkTheme
     val textColor = if (lightMode) SettingsLightText else SettingsText
     val iconColor = if (lightMode) Color(0xFF7654C7) else SettingsViolet
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -296,8 +303,8 @@ private fun SettingsCardTitle(text: String, icon: androidx.compose.ui.graphics.v
 }
 
 @Composable
-private fun LanguagePill(label: String, selected: Boolean, onClick: () -> Unit) {
-    val lightMode = MaterialTheme.colorScheme.isLight
+private fun LanguagePill(label: String, selected: Boolean, darkTheme: Boolean, onClick: () -> Unit) {
+    val lightMode = !darkTheme
     val violet = if (lightMode) Color(0xFF7654C7) else SettingsViolet
     val muted = if (lightMode) SettingsLightMuted else SettingsMuted
     val border = if (lightMode) SettingsLightBorder else SettingsBorder
