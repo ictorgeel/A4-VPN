@@ -142,7 +142,11 @@ fun SettingsScreen(
                 SettingsCardTitle(t("vip_status"), Icons.Default.EmojiEvents, darkTheme)
                 Text(
                     t(vipStatusMessage),
-                    color = if (vipActive) Color(0xFF159A68) else settingsMuted,
+                    color = if (vipActive) {
+                        if (darkTheme) Color(0xFF6EE7B7) else Color(0xFF159A68)
+                    } else {
+                        settingsMuted
+                    },
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
                 )
