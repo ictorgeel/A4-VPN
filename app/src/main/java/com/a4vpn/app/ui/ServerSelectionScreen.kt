@@ -34,7 +34,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -77,6 +79,18 @@ fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
     val vipChecking by vm.vipChecking.collectAsState()
     val selectedTier by vm.serverTab.collectAsState()
     val latencyMs = remember { mutableStateMapOf<String, Long>() }
+    val connected by vm.connected.collectAsState()
+    val connecting by vm.connecting.collectAsState()
+    val vpnBusy = connected || connecting
+    var blockedMessage by remember { mutableStateOf<String?>(null) }
+    val serverSwitchBlockedMessage = if (language == "my") {
+        "VPN ချိတ်ဆက်ထားစဉ် ဆာဗာပြောင်း၍ မရပါ။ အရင်ချိတ်ဆက်မှု ဖြတ်ပါ။"
+    } else {
+        "Disconnect VPN before switching servers."
+    }
+    LaunchedEffect(vpnBusy) {
+        if (!vpnBusy) blockedMessage = null
+    }
 
     Column(
         modifier.fillMaxSize()
@@ -139,9 +153,24 @@ fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
             selectedTier = selectedTier,
             freeLabel = t("free_servers"),
             vipLabel = t("vip_servers"),
-            onTierSelected = vm::setServerTab,
+            onTierSelected = { tier ->
+                if (vpnBusy && tier != selectedTier) {
+                    blockedMessage = serverSwitchBlockedMessage
+                } else if (!vpnBusy) {
+                    vm.setServerTab(tier)
+                }
+            },
             modifier = Modifier.padding(top = 16.dp),
         )
+
+        blockedMessage?.let { messageText ->
+            Text(
+                messageText,
+                modifier = Modifier.padding(top = 8.dp),
+                color = ServersVioletBright,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
 
         if (selectedTier == 1 && !vipActive) {
             OutlinedButton(
@@ -188,7 +217,13 @@ fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
                     vipLocked = server.isVip && !vipActive,
                     latency = latencyMs[server.id],
                     selectedLabel = t("selected"),
-                    onClick = { vm.selectServer(server) },
+                    onClick = {
+                        if (vpnBusy && server.id != selected?.id) {
+                            blockedMessage = serverSwitchBlockedMessage
+                        } else if (!vpnBusy) {
+                            vm.selectServer(server)
+                        }
+                    },
                 )
             }
         }

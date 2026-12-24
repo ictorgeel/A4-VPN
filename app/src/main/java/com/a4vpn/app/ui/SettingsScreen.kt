@@ -63,6 +63,14 @@ private val SettingsText = Color(0xFFF2EEFF)
 private val SettingsMuted = Color(0xFFBDB5DA)
 private val SettingsViolet = Color(0xFFA78BFA)
 private val SettingsVioletBright = Color(0xFFC084FC)
+private val SettingsLightBackgroundTop = Color(0xFFF1EFF8)
+private val SettingsLightBackgroundMiddle = Color(0xFFECEAF4)
+private val SettingsLightBackgroundBottom = Color(0xFFE7E5F0)
+private val SettingsLightCard = Color(0xFFF8F7FC)
+private val SettingsLightCardAlt = Color(0xFFF2F0F8)
+private val SettingsLightBorder = Color(0xFFD4CEE2)
+private val SettingsLightText = Color(0xFF29243A)
+private val SettingsLightMuted = Color(0xFF625A72)
 
 @Composable
 fun SettingsScreen(
@@ -80,12 +88,21 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val t: (String) -> String = { AppStrings.text(it, language) }
+    val settingsBackground = if (darkTheme) {
+        listOf(SettingsBackgroundTop, SettingsBackgroundMiddle, SettingsBackgroundBottom)
+    } else {
+        listOf(SettingsLightBackgroundTop, SettingsLightBackgroundMiddle, SettingsLightBackgroundBottom)
+    }
+    val settingsText = if (darkTheme) SettingsText else SettingsLightText
+    val settingsMuted = if (darkTheme) SettingsMuted else SettingsLightMuted
+    val settingsViolet = if (darkTheme) SettingsViolet else Color(0xFF7654C7)
+    val settingsCardAlt = if (darkTheme) SettingsCardAlt else SettingsLightCardAlt
     val deviceId = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
         ?.trim()?.lowercase(Locale.ROOT)?.takeIf { it.isNotBlank() } ?: t("unavailable_value")
 
     Column(
         modifier = modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(SettingsBackgroundTop, SettingsBackgroundMiddle, SettingsBackgroundBottom)))
+            .background(Brush.verticalGradient(settingsBackground))
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -95,7 +112,7 @@ fun SettingsScreen(
                 SettingsCardTitle(t("device_id"), Icons.Default.PhoneAndroid)
                 Text(
                     deviceId,
-                    color = SettingsText,
+                    color = settingsText,
                     style = MaterialTheme.typography.bodyLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -109,7 +126,7 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = SettingsViolet,
+                        containerColor = settingsViolet,
                         contentColor = Color(0xFF160D2E),
                     ),
                 ) {
@@ -120,26 +137,26 @@ fun SettingsScreen(
             }
         }
 
-        SettingsCard(fill = SettingsCardAlt) {
+        SettingsCard(fill = settingsCardAlt) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SettingsCardTitle(t("vip_status"), Icons.Default.EmojiEvents)
                 Text(
                     t(vipStatusMessage),
-                    color = if (vipActive) Color(0xFF6EE7B7) else SettingsMuted,
+                    color = if (vipActive) Color(0xFF159A68) else settingsMuted,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
                 )
                 if (vipExpiresAt.isNotBlank()) {
                     Text(
                         "${if (language == "my") "သက်တမ်းကုန်မည့်အချိန်" else "Expires"}: $vipExpiresAt",
-                        color = SettingsMuted,
+                        color = settingsMuted,
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
                 if (!vipCheckDetail.isNullOrBlank()) {
                     Text(
                         vipCheckDetail,
-                        color = SettingsMuted,
+                        color = settingsMuted,
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -150,13 +167,13 @@ fun SettingsScreen(
                     enabled = !vipChecking,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(50),
-                    border = BorderStroke(1.dp, SettingsViolet.copy(alpha = 0.85f)),
+                    border = BorderStroke(1.dp, settingsViolet.copy(alpha = 0.85f)),
                 ) {
-                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp), tint = SettingsViolet)
+                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp), tint = settingsViolet)
                     Spacer(Modifier.width(8.dp))
                     Text(
                         if (vipChecking) t("vip_checking") else t("check_vip"),
-                        color = SettingsText,
+                        color = settingsText,
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
@@ -172,7 +189,7 @@ fun SettingsScreen(
                     SettingsCardTitle(t("appearance"))
                     Text(
                         if (darkTheme) t("dark_mode") else t("light_mode"),
-                        color = SettingsMuted,
+                        color = settingsMuted,
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -181,11 +198,11 @@ fun SettingsScreen(
                     onCheckedChange = onThemeChanged,
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = Color(0xFF160D2E),
-                        checkedTrackColor = SettingsViolet,
-                        checkedBorderColor = SettingsViolet,
-                        uncheckedThumbColor = SettingsMuted,
+                        checkedTrackColor = settingsViolet,
+                        checkedBorderColor = settingsViolet,
+                        uncheckedThumbColor = settingsMuted,
                         uncheckedTrackColor = Color(0xFF332A51),
-                        uncheckedBorderColor = SettingsBorder,
+                        uncheckedBorderColor = if (darkTheme) SettingsBorder else SettingsLightBorder,
                     ),
                 )
             }
@@ -222,7 +239,7 @@ fun SettingsScreen(
                     Icon(
                         Icons.Default.Send,
                         contentDescription = null,
-                        tint = SettingsViolet,
+                        tint = settingsViolet,
                         modifier = Modifier.padding(9.dp),
                     )
                 }
@@ -231,13 +248,13 @@ fun SettingsScreen(
                     SettingsCardTitle(t("contact"))
                     Text(
                         t("contact_telegram"),
-                        color = SettingsMuted,
+                        color = settingsMuted,
                         style = MaterialTheme.typography.bodyMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Text("›", color = SettingsViolet, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Light)
+                Text("›", color = settingsViolet, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Light)
             }
         }
     }
@@ -246,14 +263,15 @@ fun SettingsScreen(
 @Composable
 private fun SettingsCard(
     modifier: Modifier = Modifier,
-    fill: Color = SettingsCard,
+    fill: Color? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val lightMode = MaterialTheme.colorScheme.isLight
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = fill),
-        border = BorderStroke(1.dp, SettingsBorder.copy(alpha = 0.9f)),
+        colors = CardDefaults.cardColors(containerColor = fill ?: if (lightMode) SettingsLightCard else SettingsCard),
+        border = BorderStroke(1.dp, (if (lightMode) SettingsLightBorder else SettingsBorder).copy(alpha = 0.9f)),
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp), content = content)
     }
@@ -261,13 +279,16 @@ private fun SettingsCard(
 
 @Composable
 private fun SettingsCardTitle(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null) {
+    val lightMode = MaterialTheme.colorScheme.isLight
+    val textColor = if (lightMode) SettingsLightText else SettingsText
+    val iconColor = if (lightMode) Color(0xFF7654C7) else SettingsViolet
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         icon?.let {
-            Icon(it, contentDescription = null, tint = SettingsViolet, modifier = Modifier.size(19.dp))
+            Icon(it, contentDescription = null, tint = iconColor, modifier = Modifier.size(19.dp))
         }
         Text(
             text,
-            color = SettingsText,
+            color = textColor,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
         )
@@ -276,11 +297,15 @@ private fun SettingsCardTitle(text: String, icon: androidx.compose.ui.graphics.v
 
 @Composable
 private fun LanguagePill(label: String, selected: Boolean, onClick: () -> Unit) {
+    val lightMode = MaterialTheme.colorScheme.isLight
+    val violet = if (lightMode) Color(0xFF7654C7) else SettingsViolet
+    val muted = if (lightMode) SettingsLightMuted else SettingsMuted
+    val border = if (lightMode) SettingsLightBorder else SettingsBorder
     Surface(
         modifier = Modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(50),
-        color = if (selected) SettingsViolet else Color(0x33211B40),
-        border = if (selected) null else BorderStroke(1.dp, SettingsBorder),
+        color = if (selected) violet else if (lightMode) Color(0xFFE4E1EE) else Color(0x33211B40),
+        border = if (selected) null else BorderStroke(1.dp, border),
     ) {
         Row(
             Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
@@ -288,7 +313,7 @@ private fun LanguagePill(label: String, selected: Boolean, onClick: () -> Unit) 
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             if (selected) Text("✓", color = Color(0xFF160D2E), fontWeight = FontWeight.Bold)
-            Text(label, color = if (selected) Color(0xFF160D2E) else SettingsMuted, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+            Text(label, color = if (selected) Color(0xFF160D2E) else muted, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
         }
     }
 }
