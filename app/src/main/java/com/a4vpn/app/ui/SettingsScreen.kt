@@ -63,14 +63,15 @@ private val SettingsText = Color(0xFFF2EEFF)
 private val SettingsMuted = Color(0xFFBDB5DA)
 private val SettingsViolet = Color(0xFFA78BFA)
 private val SettingsVioletBright = Color(0xFFC084FC)
-private val SettingsLightBackgroundTop = Color(0xFFF1EFF8)
-private val SettingsLightBackgroundMiddle = Color(0xFFECEAF4)
-private val SettingsLightBackgroundBottom = Color(0xFFE7E5F0)
+private val SettingsLightBackgroundTop = Color(0xFFF0EEF5)
+private val SettingsLightBackgroundMiddle = Color(0xFFEBE9F1)
+private val SettingsLightBackgroundBottom = Color(0xFFE5E3ED)
 private val SettingsLightCard = Color(0xFFF8F7FC)
 private val SettingsLightCardAlt = Color(0xFFF2F0F8)
-private val SettingsLightBorder = Color(0xFFD4CEE2)
-private val SettingsLightText = Color(0xFF29243A)
-private val SettingsLightMuted = Color(0xFF625A72)
+private val SettingsLightBorder = Color(0xFFC9C5D8)
+private val SettingsLightText = Color(0xFF2C283B)
+private val SettingsLightMuted = Color(0xFF5F596F)
+private val SettingsLightViolet = Color(0xFF6547AA)
 
 @Composable
 fun SettingsScreen(
@@ -95,7 +96,7 @@ fun SettingsScreen(
     }
     val settingsText = if (darkTheme) SettingsText else SettingsLightText
     val settingsMuted = if (darkTheme) SettingsMuted else SettingsLightMuted
-    val settingsViolet = if (darkTheme) SettingsViolet else Color(0xFF7654C7)
+    val settingsViolet = if (darkTheme) SettingsViolet else SettingsLightViolet
     val settingsCardAlt = if (darkTheme) SettingsCardAlt else SettingsLightCardAlt
     val deviceId = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
         ?.trim()?.lowercase(Locale.ROOT)?.takeIf { it.isNotBlank() } ?: t("unavailable_value")
@@ -127,7 +128,7 @@ fun SettingsScreen(
                     shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = settingsViolet,
-                        contentColor = Color(0xFF160D2E),
+                        contentColor = if (darkTheme) Color(0xFF160D2E) else Color.White,
                     ),
                 ) {
                     Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(17.dp))
@@ -143,7 +144,7 @@ fun SettingsScreen(
                 Text(
                     t(vipStatusMessage),
                     color = if (vipActive) {
-                        if (darkTheme) Color(0xFF6EE7B7) else Color(0xFF159A68)
+                        if (darkTheme) Color(0xFF6EE7B7) else Color(0xFF126B4B)
                     } else {
                         settingsMuted
                     },
@@ -204,8 +205,8 @@ fun SettingsScreen(
                         checkedThumbColor = Color(0xFF160D2E),
                         checkedTrackColor = settingsViolet,
                         checkedBorderColor = settingsViolet,
-                        uncheckedThumbColor = settingsMuted,
-                        uncheckedTrackColor = Color(0xFF332A51),
+                        uncheckedThumbColor = if (darkTheme) SettingsMuted else SettingsLightMuted,
+                        uncheckedTrackColor = if (darkTheme) Color(0xFF332A51) else Color(0xFFDDD8E7),
                         uncheckedBorderColor = if (darkTheme) SettingsBorder else SettingsLightBorder,
                     ),
                 )
@@ -240,7 +241,7 @@ fun SettingsScreen(
                 Surface(
                     modifier = Modifier.size(38.dp),
                     shape = RoundedCornerShape(12.dp),
-                    color = Color(0x332E1D58),
+                    color = if (darkTheme) Color(0x332E1D58) else Color(0xFFEDE7F5),
                 ) {
                     Icon(
                         Icons.Default.Send,
@@ -278,7 +279,7 @@ private fun SettingsCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = fill ?: if (lightMode) SettingsLightCard else SettingsCard),
-        border = BorderStroke(1.dp, (if (lightMode) SettingsLightBorder else SettingsBorder).copy(alpha = 0.9f)),
+        border = BorderStroke(1.dp, if (lightMode) SettingsLightBorder else SettingsBorder.copy(alpha = 0.9f)),
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp), content = content)
     }
@@ -292,7 +293,7 @@ private fun SettingsCardTitle(
 ) {
     val lightMode = !darkTheme
     val textColor = if (lightMode) SettingsLightText else SettingsText
-    val iconColor = if (lightMode) Color(0xFF7654C7) else SettingsViolet
+    val iconColor = if (lightMode) SettingsLightViolet else SettingsViolet
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         icon?.let {
             Icon(it, contentDescription = null, tint = iconColor, modifier = Modifier.size(19.dp))
@@ -309,13 +310,14 @@ private fun SettingsCardTitle(
 @Composable
 private fun LanguagePill(label: String, selected: Boolean, darkTheme: Boolean, onClick: () -> Unit) {
     val lightMode = !darkTheme
-    val violet = if (lightMode) Color(0xFF7654C7) else SettingsViolet
+    val violet = if (lightMode) SettingsLightViolet else SettingsViolet
     val muted = if (lightMode) SettingsLightMuted else SettingsMuted
     val border = if (lightMode) SettingsLightBorder else SettingsBorder
+    val selectedForeground = if (lightMode) Color.White else Color(0xFF160D2E)
     Surface(
         modifier = Modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(50),
-        color = if (selected) violet else if (lightMode) Color(0xFFE4E1EE) else Color(0x33211B40),
+        color = if (selected) violet else if (lightMode) Color(0xFFE7E3EF) else Color(0x33211B40),
         border = if (selected) null else BorderStroke(1.dp, border),
     ) {
         Row(
@@ -323,8 +325,8 @@ private fun LanguagePill(label: String, selected: Boolean, darkTheme: Boolean, o
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            if (selected) Text("✓", color = Color(0xFF160D2E), fontWeight = FontWeight.Bold)
-            Text(label, color = if (selected) Color(0xFF160D2E) else muted, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+            if (selected) Text("✓", color = selectedForeground, fontWeight = FontWeight.Bold)
+            Text(label, color = if (selected) selectedForeground else muted, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
         }
     }
 }

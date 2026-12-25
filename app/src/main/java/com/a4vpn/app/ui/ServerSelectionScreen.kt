@@ -66,14 +66,14 @@ private val ServersViolet = Color(0xFFA78BFA)
 private val ServersVioletBright = Color(0xFFC084FC)
 private val ServersText = Color(0xFFF2EEFF)
 private val ServersMuted = Color(0xFFBDB5DA)
-private val ServersLightBackgroundTop = Color(0xFFF1EFF8)
-private val ServersLightBackgroundMiddle = Color(0xFFECEAF4)
-private val ServersLightBackgroundBottom = Color(0xFFE7E5F0)
+private val ServersLightBackgroundTop = Color(0xFFF0EEF5)
+private val ServersLightBackgroundMiddle = Color(0xFFEBE9F1)
+private val ServersLightBackgroundBottom = Color(0xFFE5E3ED)
 private val ServersLightCardFill = Color(0xFFF8F7FC)
-private val ServersLightCardBorder = Color(0xFFD4CEE2)
-private val ServersLightText = Color(0xFF29243A)
-private val ServersLightMuted = Color(0xFF625A72)
-private val ServersLightViolet = Color(0xFF7654C7)
+private val ServersLightCardBorder = Color(0xFFC9C5D8)
+private val ServersLightText = Color(0xFF2C283B)
+private val ServersLightMuted = Color(0xFF5F596F)
+private val ServersLightViolet = Color(0xFF6547AA)
 
 @Composable
 fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
@@ -141,7 +141,7 @@ fun ServerSelectionScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
                 onClick = { vm.refresh(force = true) },
                 enabled = !refreshing,
                 shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, ServersViolet.copy(alpha = 0.72f)),
+                border = BorderStroke(1.dp, (if (darkTheme) ServersViolet else ServersLightViolet).copy(alpha = 0.72f)),
             ) {
                 Text(
                     if (refreshing) t("loading") else t("refresh"),
@@ -286,7 +286,11 @@ private fun ServerTierTab(label: String, selected: Boolean, onClick: () -> Unit,
         Spacer(Modifier.height(9.dp))
         Box(
             Modifier.fillMaxWidth().height(if (selected) 3.dp else 1.dp)
-                .background(if (selected) ServersVioletBright else ServersCardBorder, RoundedCornerShape(50)),
+                .background(if (darkTheme) {
+                    if (selected) ServersVioletBright else ServersCardBorder
+                } else {
+                    if (selected) ServersLightViolet else ServersLightCardBorder
+                }, RoundedCornerShape(50)),
         )
     }
 }
@@ -302,10 +306,13 @@ private fun ServerSelectionCard(
     selectedLabel: String,
     onClick: () -> Unit,
 ) {
-    val borderColor = if (selected) ServersVioletBright else ServersCardBorder
+    val borderColor = if (darkTheme) {
+        if (selected) ServersVioletBright else ServersCardBorder
+    } else {
+        if (selected) ServersLightViolet else ServersLightCardBorder
+    }
     val signalBars = signalBarsFor(server)
     val cardFill = if (darkTheme) ServersCardFill else ServersLightCardFill
-    val cardBorder = if (darkTheme) borderColor else ServersLightCardBorder
     val primaryText = if (darkTheme) ServersText else ServersLightText
     val mutedText = if (darkTheme) ServersMuted else ServersLightMuted
 
@@ -313,7 +320,7 @@ private fun ServerSelectionCard(
         modifier = Modifier.fillMaxWidth().alpha(if (vipLocked) 0.72f else 1f).clickable(enabled = !vipLocked, onClick = onClick),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = cardFill),
-        border = BorderStroke(if (selected) 1.5.dp else 1.dp, cardBorder),
+        border = BorderStroke(if (selected) 1.5.dp else 1.dp, borderColor),
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 13.dp),
@@ -323,7 +330,7 @@ private fun ServerSelectionCard(
             Surface(
                 modifier = Modifier.size(42.dp),
                 shape = CircleShape,
-                color = Color(0x332E2055),
+                color = if (darkTheme) Color(0x332E2055) else Color(0xFFEDE9F5),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(server.countryFlag().orEmpty(), style = MaterialTheme.typography.titleMedium)
@@ -339,7 +346,11 @@ private fun ServerSelectionCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    SignalMeter(signalBars)
+                    SignalMeter(
+                        bars = signalBars,
+                        activeColor = if (darkTheme) ServersViolet else ServersLightViolet,
+                        inactiveColor = if (darkTheme) ServersCardBorder else ServersLightCardBorder,
+                    )
                     Text(
                         "${latency ?: "--"} ms",
                         color = mutedText,
@@ -348,16 +359,16 @@ private fun ServerSelectionCard(
                 }
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                ServerTierBadge(isVip = server.isVip, language = language)
-                if (server.isVip) VipAccessIndicator(locked = vipLocked)
-                if (selected) SelectedBadge(selectedLabel)
+                ServerTierBadge(isVip = server.isVip, language = language, darkTheme = darkTheme)
+                if (server.isVip) VipAccessIndicator(locked = vipLocked, darkTheme = darkTheme)
+                if (selected) SelectedBadge(label = selectedLabel, darkTheme = darkTheme)
             }
         }
     }
 }
 
 @Composable
-private fun SignalMeter(bars: Int) {
+private fun SignalMeter(bars: Int, activeColor: Color, inactiveColor: Color) {
     Row(
         verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -366,7 +377,7 @@ private fun SignalMeter(bars: Int) {
             Box(
                 Modifier.width(4.dp).height((6 + index * 3).dp)
                     .background(
-                        if (index < bars) ServersViolet else ServersCardBorder,
+                        if (index < bars) activeColor else inactiveColor,
                         RoundedCornerShape(2.dp),
                     ),
             )
@@ -375,28 +386,41 @@ private fun SignalMeter(bars: Int) {
 }
 
 @Composable
-private fun SelectedBadge(label: String) {
+private fun SelectedBadge(label: String, darkTheme: Boolean) {
+    val accent = if (darkTheme) ServersViolet else ServersLightViolet
     Surface(
         shape = RoundedCornerShape(50),
-        color = Color(0x332E1D58),
-        border = BorderStroke(1.dp, ServersViolet.copy(alpha = 0.75f)),
+        color = if (darkTheme) Color(0x332E1D58) else Color(0xFFECE7F5),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.75f)),
     ) {
         Row(
             Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Icon(Icons.Default.Check, contentDescription = null, tint = ServersViolet, modifier = Modifier.size(13.dp))
-            Text(label, color = ServersViolet, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            Icon(Icons.Default.Check, contentDescription = null, tint = accent, modifier = Modifier.size(13.dp))
+            Text(label, color = accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
         }
     }
 }
 
 @Composable
-private fun ServerTierBadge(isVip: Boolean, language: String) {
-    val foreground = if (isVip) Color(0xFFD7C2FF) else Color(0xFFA7F3D0)
-    val background = if (isVip) Color(0x332E1D58) else Color(0x2220473E)
-    val border = if (isVip) Color(0xFF7C4DFF) else Color(0xFF397565)
+private fun ServerTierBadge(isVip: Boolean, language: String, darkTheme: Boolean) {
+    val foreground = if (darkTheme) {
+        if (isVip) Color(0xFFD7C2FF) else Color(0xFFA7F3D0)
+    } else {
+        if (isVip) Color(0xFF65439A) else Color(0xFF23654A)
+    }
+    val background = if (darkTheme) {
+        if (isVip) Color(0x332E1D58) else Color(0x2220473E)
+    } else {
+        if (isVip) Color(0xFFEEE7F7) else Color(0xFFEAF2EC)
+    }
+    val border = if (darkTheme) {
+        if (isVip) Color(0xFF7C4DFF) else Color(0xFF397565)
+    } else {
+        if (isVip) Color(0xFFA188C4) else Color(0xFF8FB5A1)
+    }
     Surface(
         shape = RoundedCornerShape(50),
         color = background,
@@ -413,11 +437,12 @@ private fun ServerTierBadge(isVip: Boolean, language: String) {
 }
 
 @Composable
-private fun VipAccessIndicator(locked: Boolean) {
+private fun VipAccessIndicator(locked: Boolean, darkTheme: Boolean) {
+    val accent = if (darkTheme) ServersViolet else ServersLightViolet
     Surface(
         shape = RoundedCornerShape(50),
-        color = Color(0x222E2055),
-        border = BorderStroke(1.dp, ServersViolet.copy(alpha = 0.55f)),
+        color = if (darkTheme) Color(0x222E2055) else Color(0xFFEEEAF5),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.55f)),
     ) {
         Row(
             Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
@@ -427,12 +452,12 @@ private fun VipAccessIndicator(locked: Boolean) {
             Icon(
                 if (locked) Icons.Default.Lock else Icons.Default.LockOpen,
                 contentDescription = null,
-                tint = ServersViolet,
+                tint = accent,
                 modifier = Modifier.size(13.dp),
             )
             Text(
                 if (locked) "Locked" else "Active",
-                color = ServersViolet,
+                color = accent,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
             )

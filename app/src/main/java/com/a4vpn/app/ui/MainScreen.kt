@@ -62,14 +62,14 @@ private val HomeCyan = Color(0xFF2BD9FF)
 private val HomeCyanLight = Color(0xFF46E5FF)
 private val HomeMint = Color(0xFF6EE7B7)
 private val HomeChart = Color(0xFF8B5CF6)
-private val HomeLightBackgroundTop = Color(0xFFF1EFF8)
-private val HomeLightBackgroundMiddle = Color(0xFFECEAF4)
-private val HomeLightBackgroundBottom = Color(0xFFE7E5F0)
+private val HomeLightBackgroundTop = Color(0xFFF0EEF5)
+private val HomeLightBackgroundMiddle = Color(0xFFEBE9F1)
+private val HomeLightBackgroundBottom = Color(0xFFE5E3ED)
 private val HomeLightCardFill = Color(0xFFF8F7FC)
-private val HomeLightCardBorder = Color(0xFFD4CEE2)
-private val HomeLightText = Color(0xFF29243A)
-private val HomeLightMuted = Color(0xFF625A72)
-private val HomeLightViolet = Color(0xFF7654C7)
+private val HomeLightCardBorder = Color(0xFFC9C5D8)
+private val HomeLightText = Color(0xFF2C283B)
+private val HomeLightMuted = Color(0xFF5F596F)
+private val HomeLightViolet = Color(0xFF6547AA)
 
 @Composable
 fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
@@ -101,9 +101,9 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
         else -> t("disconnected")
     }
     val statusColor = when {
-        connected -> HomeMint
-        connecting -> Color(0xFFF5C76A)
-        else -> Color(0xFFAAA3C5)
+        connected -> if (darkTheme) HomeMint else Color(0xFF146A4E)
+        connecting -> if (darkTheme) Color(0xFFF5C76A) else Color(0xFF7B510D)
+        else -> if (darkTheme) Color(0xFFAAA3C5) else Color(0xFF5F596F)
     }
     val shownServer = if (connected) connectedServer ?: selectedServer else selectedServer
 
@@ -131,7 +131,9 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
                 } else if (darkTheme) Color(0xFF211B36) else Color(0xFFE4E1EE),
                 border = androidx.compose.foundation.BorderStroke(
                     1.dp,
-                    if (connected) Color(0xFF2B6E5B) else cardBorder,
+                    if (connected) {
+                        if (darkTheme) Color(0xFF2B6E5B) else Color(0xFF8CB2A3)
+                    } else cardBorder,
                 ),
             ) {
                 Text(
@@ -234,7 +236,7 @@ fun MainScreen(vm: MainViewModel, modifier: Modifier, onConnect: () -> Unit) {
                             Icon(Icons.Default.Check, contentDescription = t("connected"), tint = Color.White, modifier = Modifier.size(21.dp))
                         }
                     }
-                    !connecting -> Icon(Icons.Default.CloudOff, contentDescription = t("disconnected"), tint = Color(0xFFAAA3C5), modifier = Modifier.size(28.dp))
+                    !connecting -> Icon(Icons.Default.CloudOff, contentDescription = t("disconnected"), tint = if (darkTheme) Color(0xFFAAA3C5) else mutedText, modifier = Modifier.size(28.dp))
                     else -> CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp, color = HomeViolet)
                 }
             }
@@ -260,7 +262,11 @@ private fun ServerTierPill(server: Server, language: String, darkTheme: Boolean,
         modifier = modifier,
         shape = RoundedCornerShape(50),
         color = if (darkTheme) Color(0xE6211938) else HomeLightCardFill,
-        border = androidx.compose.foundation.BorderStroke(1.dp, if (isVip) Color(0xFF7C4DFF) else if (darkTheme) HomeCardBorder else HomeLightCardBorder),
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (darkTheme) {
+            if (isVip) Color(0xFF7C4DFF) else HomeCardBorder
+        } else {
+            if (isVip) Color(0xFFA188C4) else HomeLightCardBorder
+        }),
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 8.dp),
@@ -283,12 +289,20 @@ private fun ServerTierPill(server: Server, language: String, darkTheme: Boolean,
                     } else {
                         if (isVip) Color(0xFFE9E0FA) else Color(0xFFE2EEE9)
                     },
-                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isVip) Color(0xFF7C4DFF) else if (darkTheme) Color(0xFF3B5363) else Color(0xFF9DB8AA)),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (darkTheme) {
+                        if (isVip) Color(0xFF7C4DFF) else Color(0xFF3B5363)
+                    } else {
+                        if (isVip) Color(0xFFA188C4) else Color(0xFF8FB5A1)
+                    }),
             ) {
                 Text(
                     if (isVip) tTierVip() else tTierFree(language),
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                    color = if (isVip) Color(0xFFC4A7FF) else Color(0xFF9EE9D0),
+                    color = if (darkTheme) {
+                        if (isVip) Color(0xFFC4A7FF) else Color(0xFF9EE9D0)
+                    } else {
+                        if (isVip) Color(0xFF65439A) else Color(0xFF23654A)
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                 )
